@@ -9,6 +9,7 @@ export interface SizePrices {
   small: number;
   medium: number;
   large: number;
+  xlarge?: number;
 }
 
 export interface WeightOption {
@@ -68,6 +69,7 @@ export const SIZE_LABELS: Record<keyof SizePrices, string> = {
   small: 'صغير',
   medium: 'وسط',
   large: 'كبير',
+  xlarge: 'كبير جداً',
 };
 
 export const FRESH_FISH_COOKING_OPTIONS = [
@@ -234,6 +236,16 @@ export const MENU_ITEMS: MenuItem[] = [
     keywords: ['بلطي سنجاري', 'وجبه بلطي سنجاري'],
   },
   {
+    id: 'rm-fillet',
+    categoryId: 'ready-meals',
+    name: 'وجبة فيليه',
+    mechanic: 'fixed_meal',
+    fixedPrice: 70,
+    includedSides: ['3 قطع فيليه', 'رز', 'شوربة سادة'],
+    isAvailable: true,
+    keywords: ['وجبه فيليه', 'وجبه فليه'],
+  },
+  {
     id: 'rm-fillet-shrimp',
     categoryId: 'ready-meals',
     name: 'وجبة فيليه وجمبري',
@@ -245,6 +257,23 @@ export const MENU_ITEMS: MenuItem[] = [
   },
 
   // ── Category: الصواني (5 confirmed items) ─────────────────
+  {
+    id: 'tr-hawamdiya-city',
+    categoryId: 'trays',
+    name: 'صينية الحوامدية سيتي',
+    mechanic: 'fixed_meal',
+    fixedPrice: 420,
+    includedSides: [
+      '2 صبيط',
+      'ربع فيليه مقلي',
+      'ربع مكرونة بلدي',
+      'ربع بوري مقلي',
+      '3 رز',
+      '1 ملوخية',
+    ],
+    isAvailable: true,
+    keywords: ['صينيه الحوامديه سيتي'],
+  },
   {
     id: 'tr-hawamdiya-plus',
     categoryId: 'trays',
@@ -262,6 +291,43 @@ export const MENU_ITEMS: MenuItem[] = [
     ],
     isAvailable: true,
     keywords: ['صينيه الحوامديه بلاس'],
+  },
+  {
+    id: 'tr-hawamdiya-nobles',
+    categoryId: 'trays',
+    name: 'صينية الحوامدية نبلاء',
+    mechanic: 'fixed_meal',
+    fixedPrice: 1250,
+    includedSides: [
+      '1 بوري سنجاري',
+      '2 صبيط مقلي',
+      'ربع جمبري مشوي',
+      'ربع جمبري راس وديل',
+      'ربع مكرونة بلدي',
+      'ربع بوري',
+      'ربع فيليه',
+      '6 رز',
+      '2 ملوخية',
+      '2 شوربة',
+    ],
+    isAvailable: true,
+    keywords: ['صينيه الحوامديه نبلاء'],
+  },
+  {
+    id: 'tr-hawamdiya-zeinab',
+    categoryId: 'trays',
+    name: 'صينية الحوامدية زينب',
+    mechanic: 'fixed_meal',
+    fixedPrice: 700,
+    includedSides: [
+      '3 بلطي مقلي',
+      '150 جنيه فيليه',
+      '300 جنيه جمبري',
+      '6 رز',
+      '1 ملوخية',
+    ],
+    isAvailable: true,
+    keywords: ['صينيه الحوامديه زينب'],
   },
   {
     id: 'tr-manawat',
@@ -686,6 +752,16 @@ export const MENU_ITEMS: MenuItem[] = [
     cookingOptions: ['مسلوق', 'مشوي بترفلاي', 'طاجن'],
     isAvailable: true,
     keywords: ['كابوريا'],
+  },
+  {
+    id: 'sh-crab-baladi',
+    categoryId: 'shellfish',
+    name: 'كابوريا بلدي',
+    mechanic: 'by_weight',
+    pricePerKg: 850,
+    cookingOptions: ['مسلوق', 'مشوي بترفلاي', 'طاجن'],
+    isAvailable: true,
+    keywords: ['كابوريا بلدى', 'كابوريا بلدي'],
   },
 
   // ── Category 3: وجبات الأسماك (3 items) ───────────────────
@@ -1114,9 +1190,9 @@ export const MENU_ITEMS: MenuItem[] = [
     categoryId: 'rice',
     name: 'أرز سادة',
     mechanic: 'size_only',
-    sizes: { small: 15, medium: 20, large: 25 },
+    sizes: { small: 15, medium: 20, large: 25, xlarge: 30 },
     isAvailable: true,
-    keywords: ['رز سادة', 'ارز ساده', 'صيادية'],
+    keywords: ['رز سادة', 'ارز ساده', 'صيادية', 'علب رز ساده'],
   },
   {
     id: 'rc-fillet',

@@ -20,9 +20,9 @@ export const RESTAURANT_CONFIG = {
   primaryPhone: '01115503415',
   hours: {
     openLabel: 'مفتوح الآن',
-    schedule: 'يومياً من 11:00 ص حتى 2:00 ص',
+    schedule: 'يومياً من 11:00 ص حتى 3:00 ص',
     openHour: 11,
-    closeHour: 2, // 2 AM next day
+    closeHour: 3, // 3 AM next day
   },
   delivery: {
     note: 'توصيل سريع داخل الحوامدية والمناطق المجاورة — تُحدد رسوم التوصيل حسب المنطقة عند تأكيد الطلب.',
@@ -63,12 +63,13 @@ export const RESTAURANT_CONFIG = {
   ] as PhoneContact[],
   social: {
     facebookFollowers: '49K',
-    facebookUrl: 'https://www.facebook.com',
+    facebookUrl: 'https://www.facebook.com/asmakelnile11/',
+    googleMapsUrl: 'https://share.google/2FvoJ4Xz5Osj3nwkQ',
   },
 } as const;
 
 export function isRestaurantOpen(date = new Date()): boolean {
   const hour = date.getHours();
-  // Open from 11:00 to 02:00 next day
+  // Open from 11:00 to 03:00 next day
   return hour >= RESTAURANT_CONFIG.hours.openHour || hour < RESTAURANT_CONFIG.hours.closeHour;
 }

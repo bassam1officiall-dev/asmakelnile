@@ -70,7 +70,7 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
       return target.fixedPrice ?? 0;
     }
     if (target.sizes) {
-      return target.sizes[selectedSize];
+      return target.sizes[selectedSize] ?? target.sizes.small;
     }
     return 0;
   };
@@ -267,33 +267,39 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['small', 'medium', 'large'] as Array<keyof SizePrices>).map((key) => {
-                      const active = selectedSize === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setSelectedSize(key)}
-                          className={`min-h-[62px] rounded-xl border p-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
-                            active
-                              ? 'bg-[#0066B2] border-[#0066B2] text-white shadow-sm'
-                              : 'bg-white border-[#E6EEF5] text-[#0A2239] hover:border-[#0066B2]/40'
-                          }`}
-                        >
-                          <span className="font-display text-[13px] font-extrabold">
-                            {SIZE_LABELS[key]}
-                          </span>
-                          <span
-                            className={`font-display text-[14px] font-black tabular-nums ${
-                              active ? 'text-[#F5B700]' : 'text-[#0066B2]'
+                  <div
+                    className={`grid gap-2 ${
+                      item.sizes.xlarge !== undefined ? 'grid-cols-2' : 'grid-cols-3'
+                    }`}
+                  >
+                    {(['small', 'medium', 'large', 'xlarge'] as Array<keyof SizePrices>)
+                      .filter((key) => item.sizes![key] !== undefined)
+                      .map((key) => {
+                        const active = selectedSize === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setSelectedSize(key)}
+                            className={`min-h-[62px] rounded-xl border p-2.5 text-center transition cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                              active
+                                ? 'bg-[#0066B2] border-[#0066B2] text-white shadow-sm'
+                                : 'bg-white border-[#E6EEF5] text-[#0A2239] hover:border-[#0066B2]/40'
                             }`}
                           >
-                            {formatEGP(item.sizes![key])} ج
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <span className="font-display text-[13px] font-extrabold">
+                              {SIZE_LABELS[key]}
+                            </span>
+                            <span
+                              className={`font-display text-[14px] font-black tabular-nums ${
+                                active ? 'text-[#F5B700]' : 'text-[#0066B2]'
+                              }`}
+                            >
+                              {formatEGP(item.sizes![key]!)} ج
+                            </span>
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               )}

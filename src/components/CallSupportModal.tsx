@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { MessageCircle, PhoneCall, X } from 'lucide-react';
+import { ExternalLink, MapPin, MessageCircle, PhoneCall, X } from 'lucide-react';
 import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { buildWhatsAppUrl } from '../utils/whatsappFormatter';
 
@@ -91,6 +91,32 @@ export function CallSupportModal({ open, onClose }: CallSupportModalProps) {
                 <MessageCircle className="w-5 h-5" />
                 <span>تواصل مباشر على واتساب</span>
               </a>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <a
+                  href={RESTAURANT_CONFIG.social.googleMapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] rounded-xl border border-[#E6EEF5] hover:border-[#0066B2] bg-[#FAFBFD] hover:bg-[#EBF4FC] px-3 py-2 flex items-center justify-center gap-1.5 text-[12.5px] font-display font-bold text-[#0A2239] transition"
+                >
+                  <MapPin className="w-4 h-4 text-[#D94E1F] shrink-0" />
+                  <span>جوجل ماب</span>
+                  <ExternalLink className="w-3 h-3 text-[#52657A] shrink-0" />
+                </a>
+
+                <a
+                  href={RESTAURANT_CONFIG.social.facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[42px] rounded-xl border border-[#CFE0FB] hover:border-[#1877F2] bg-[#F0F6FF] hover:bg-[#E1EEFF] px-3 py-2 flex items-center justify-center gap-1.5 text-[12.5px] font-display font-bold text-[#0A2239] transition"
+                >
+                  <svg className="w-4 h-4 text-[#1877F2] shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
+                  </svg>
+                  <span>فيسبوك</span>
+                  <ExternalLink className="w-3 h-3 text-[#52657A] shrink-0" />
+                </a>
+              </div>
             </div>
           </motion.div>
         </div>
