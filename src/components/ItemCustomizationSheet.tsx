@@ -17,6 +17,17 @@ interface ItemCustomizationSheetProps {
   onClose: () => void;
 }
 
+function getWeightOptionsForItem(target: MenuItem | null) {
+  if (!target) return WEIGHT_OPTIONS;
+  if (target.allowedWeights && target.allowedWeights.length > 0) {
+    return WEIGHT_OPTIONS.filter((opt) => target.allowedWeights!.includes(opt.value));
+  }
+  if (target.categoryId === 'fresh-fish' && !target.allowQuarterKg) {
+    return WEIGHT_OPTIONS.filter((opt) => opt.value !== 0.25);
+  }
+  return WEIGHT_OPTIONS;
+}
+
 export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheetProps) {
   const addItem = useCartStore((s) => s.addItem);
 
@@ -30,7 +41,13 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
   // Reset selections when a new item opens
   useEffect(() => {
     if (!item) return;
-    setSelectedWeight(item.mechanic === 'by_weight' ? 0.5 : 1);
+    if (item.mechanic === 'by_weight') {
+      const available = getWeightOptionsForItem(item);
+      const hasHalf = available.some((o) => o.value === 0.5);
+      setSelectedWeight(hasHalf ? 0.5 : (available[0]?.value ?? 1));
+    } else {
+      setSelectedWeight(1);
+    }
     setSelectedSize('small');
     setQuantity(1);
     setNotes('');
@@ -114,10 +131,7 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
     onClose();
   };
 
-  const weightOptions =
-    item && item.categoryId === 'fresh-fish' && !item.allowQuarterKg
-      ? WEIGHT_OPTIONS.filter((opt) => opt.value !== 0.25)
-      : WEIGHT_OPTIONS;
+  const weightOptions = getWeightOptionsForItem(item);
 
   const cookingList =
     item && (item.mechanic === 'by_weight' || item.mechanic === 'size_and_cooking')
