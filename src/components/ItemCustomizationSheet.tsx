@@ -114,6 +114,11 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
     onClose();
   };
 
+  const weightOptions =
+    item && item.categoryId === 'fresh-fish' && !item.allowQuarterKg
+      ? WEIGHT_OPTIONS.filter((opt) => opt.value !== 0.25)
+      : WEIGHT_OPTIONS;
+
   const cookingList =
     item && (item.mechanic === 'by_weight' || item.mechanic === 'size_and_cooking')
       ? item.cookingOptions && item.cookingOptions.length > 0
@@ -214,7 +219,7 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    {WEIGHT_OPTIONS.map((opt) => {
+                    {weightOptions.map((opt) => {
                       const active = selectedWeight === opt.value;
                       const calcPrice = Math.round((item.pricePerKg ?? 0) * opt.value * 100) / 100;
                       return (
