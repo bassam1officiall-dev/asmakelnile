@@ -1,5 +1,19 @@
-import { Clock, Crown, Eye, EyeOff, MapPin, Megaphone, PhoneCall, Store } from 'lucide-react';
-import type { MenuFileSettings } from '../types/liveMenu';
+import { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Clock,
+  Crown,
+  Eye,
+  EyeOff,
+  MapPin,
+  Megaphone,
+  PhoneCall,
+  Plus,
+  Store,
+  Trash2,
+} from 'lucide-react';
+import type { MenuFileSettings } from '../types/liveMenu.ts';
 
 interface AdminSettingsTabProps {
   settings: MenuFileSettings;
@@ -7,10 +21,50 @@ interface AdminSettingsTabProps {
 }
 
 export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) {
+  const [newPhone, setNewPhone] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+
   const handlePhoneChange = (idx: number, value: string) => {
     const next = [...settings.phoneNumbers];
     next[idx] = value;
     onChange({ phoneNumbers: next });
+  };
+
+  const addPhone = () => {
+    const cleaned = newPhone.trim();
+    if (!cleaned) return;
+    onChange({ phoneNumbers: [...settings.phoneNumbers, cleaned] });
+    setNewPhone('');
+  };
+
+  const removePhone = (idx: number) => {
+    onChange({ phoneNumbers: settings.phoneNumbers.filter((_, i) => i !== idx) });
+  };
+
+  const movePhone = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= settings.phoneNumbers.length) return;
+    const next = [...settings.phoneNumbers];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    onChange({ phoneNumbers: next });
+  };
+
+  const handleAddressChange = (idx: number, value: string) => {
+    const next = [...settings.addressLines];
+    next[idx] = value;
+    onChange({ addressLines: next });
+  };
+
+  const addAddress = () => {
+    const cleaned = newAddress.trim();
+    if (!cleaned) return;
+    onChange({ addressLines: [...settings.addressLines, cleaned] });
+    setNewAddress('');
+  };
+
+  const removeAddress = (idx: number) => {
+    onChange({ addressLines: settings.addressLines.filter((_, i) => i !== idx) });
   };
 
   return (
@@ -227,27 +281,56 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
         />
       </div>
 
-      {/* Address */}
+      {/* Address Lines (Add / Edit / Delete) */}
       <div className="rounded-2xl bg-white border border-[#E6EEF5] p-4 space-y-2.5">
         <div className="flex items-center gap-2">
           <MapPin className="w-4.5 h-4.5 text-[#0066B2]" />
           <h2 className="font-display text-[15px] font-black text-[#0A2239]">
-            العنوان
+            سطور العنوان
           </h2>
         </div>
-        <textarea
-          rows={2}
-          value={settings.addressLines.join('\n')}
-          onChange={(e) =>
-            onChange({
-              addressLines: e.target.value.split('\n').filter((line) => line.trim().length > 0),
-            })
-          }
-          className="w-full rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] p-2.5 text-[13px] resize-none"
-        />
+
+        <div className="space-y-1.5">
+          {settings.addressLines.map((line, idx) => (
+            <div key={idx} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={line}
+                onChange={(e) => handleAddressChange(idx, e.target.value)}
+                className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13px]"
+              />
+              <button
+                type="button"
+                onClick={() => removeAddress(idx)}
+                aria-label="حذف سطر العنوان"
+                className="h-10 w-10 rounded-xl bg-[#D94E1F]/10 text-[#D94E1F] inline-flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex gap-1.5">
+          <input
+            type="text"
+            value={newAddress}
+            onChange={(e) => setNewAddress(e.target.value)}
+            placeholder="إضافة سطر عنوان جديد..."
+            className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[12.5px]"
+          />
+          <button
+            type="button"
+            onClick={addAddress}
+            className="min-h-[40px] rounded-xl bg-[#0066B2] text-white px-3 text-[12px] font-display font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة</span>
+          </button>
+        </div>
       </div>
 
-      {/* WhatsApp & Phones */}
+      {/* WhatsApp & Phone Numbers (Add / Edit / Delete / Reorder) */}
       <div className="rounded-2xl bg-white border border-[#E6EEF5] p-4 space-y-3">
         <div className="flex items-center gap-2">
           <PhoneCall className="w-4.5 h-4.5 text-[#0066B2]" />
@@ -269,21 +352,63 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1.5">
           {settings.phoneNumbers.map((phone, idx) => (
-            <div key={idx}>
-              <label className="block text-[11px] font-bold text-[#52657A] mb-1">
-                رقم {idx + 1}
-              </label>
+            <div key={idx} className="flex items-center gap-1.5">
               <input
                 type="tel"
                 dir="ltr"
                 value={phone}
                 onChange={(e) => handlePhoneChange(idx, e.target.value)}
-                className="w-full min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[13px] font-display font-bold text-right tabular-nums"
+                className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13px] font-display font-bold text-right tabular-nums"
               />
+              <button
+                type="button"
+                disabled={idx === 0}
+                onClick={() => movePhone(idx, -1)}
+                className="h-9 w-9 rounded-lg bg-[#F1F5F9] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="تحريك لأعلى"
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={idx === settings.phoneNumbers.length - 1}
+                onClick={() => movePhone(idx, 1)}
+                className="h-9 w-9 rounded-lg bg-[#F1F5F9] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="تحريك لأسفل"
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => removePhone(idx)}
+                className="h-9 w-9 rounded-lg bg-[#D94E1F]/10 text-[#D94E1F] inline-flex items-center justify-center cursor-pointer shrink-0"
+                aria-label="حذف الرقم"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
             </div>
           ))}
+        </div>
+
+        <div className="flex gap-1.5">
+          <input
+            type="tel"
+            dir="ltr"
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            placeholder="01XXXXXXXXX"
+            className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13px] text-right"
+          />
+          <button
+            type="button"
+            onClick={addPhone}
+            className="min-h-[40px] rounded-xl bg-[#0066B2] text-white px-3 text-[12px] font-display font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة</span>
+          </button>
         </div>
       </div>
     </div>

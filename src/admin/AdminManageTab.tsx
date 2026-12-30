@@ -1,7 +1,20 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
-import type { MenuCategory, MenuItem, OrderingMechanic } from '../data/menuData';
-import type { LiveMenuCategory } from '../types/liveMenu';
+import type { MenuCategory, MenuItem, OrderingMechanic } from '../data/menuData.ts';
+import type { LiveMenuCategory } from '../types/liveMenu.ts';
+
+const ICON_OPTIONS: Array<{ value: MenuCategory['iconName']; label: string }> = [
+  { value: 'fish', label: 'سمكة' },
+  { value: 'shell', label: 'قشريات' },
+  { value: 'utensils', label: 'وجبات' },
+  { value: 'flame', label: 'عروض / مقلي' },
+  { value: 'crown', label: 'فخامة / صواني' },
+  { value: 'pot', label: 'طواجن' },
+  { value: 'wheat', label: 'مكرونات' },
+  { value: 'soup', label: 'شوربة' },
+  { value: 'sandwich', label: 'ساندوتشات' },
+  { value: 'bowl', label: 'أرز' },
+];
 
 interface AdminManageTabProps {
   categories: LiveMenuCategory[];
@@ -27,7 +40,10 @@ export function AdminManageTab({
   const [sides, setSides] = useState('');
 
   const [newCatTitle, setNewCatTitle] = useState('');
+  const [newCatShortTitle, setNewCatShortTitle] = useState('');
   const [newCatSubtitle, setNewCatSubtitle] = useState('');
+  const [newCatBadge, setNewCatBadge] = useState('');
+  const [newCatIcon, setNewCatIcon] = useState<MenuCategory['iconName']>('utensils');
 
   const handleAddItem = (e: FormEvent) => {
     e.preventDefault();
@@ -47,7 +63,7 @@ export function AdminManageTab({
       isAvailable: true,
       ...(includedSides.length > 0 ? { includedSides } : {}),
       ...(mechanic === 'by_weight'
-        ? { pricePerKg: numericPrice }
+        ? { pricePerKg: numericPrice, allowQuarterKg: false, allowedWeights: [0.5, 0.75, 1, 1.5, 2] }
         : mechanic === 'fixed_meal'
           ? { fixedPrice: numericPrice }
           : {
@@ -73,15 +89,19 @@ export function AdminManageTab({
     const newCat: LiveMenuCategory = {
       id,
       title,
-      shortTitle: title.slice(0, 14),
+      shortTitle: newCatShortTitle.trim() || title.slice(0, 14),
       subtitle: newCatSubtitle.trim() || 'أصناف طازجة من أسماك النيل الحوامدية',
-      iconName: 'utensils' as MenuCategory['iconName'],
+      ...(newCatBadge.trim() ? { badge: newCatBadge.trim() } : {}),
+      iconName: newCatIcon,
       hidden: false,
       items: [],
     };
     onAddCategory(newCat);
     setNewCatTitle('');
+    setNewCatShortTitle('');
     setNewCatSubtitle('');
+    setNewCatBadge('');
+    setNewCatIcon('utensils');
   };
 
   return (
@@ -190,36 +210,94 @@ export function AdminManageTab({
       {/* Manage Categories */}
       <div className="space-y-2.5">
         <h2 className="font-display text-[15px] font-black text-[#0A2239] px-1">
-          إدارة الأقسام (تعديل / إخفاء / ترتيب / حذف)
+          إدارة الأقسام (تعديل كامل / إخفاء / ترتيب / حذف)
         </h2>
 
         {categories.map((cat, idx) => (
           <div
             key={cat.id}
-            className={`rounded-2xl border p-3 space-y-2 ${
+            className={`rounded-2xl border p-3 space-y-2.5 ${
               cat.hidden
                 ? 'bg-[#F8FAFC] border-[#CBD5E1] opacity-75'
                 : 'bg-white border-[#E6EEF5]'
             }`}
           >
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={cat.title}
-                onChange={(e) =>
-                  onUpdateCategory(cat.id, {
-                    title: e.target.value,
-                    shortTitle: e.target.value.slice(0, 14),
-                  })
-                }
-                className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 font-display text-[13.5px] font-extrabold text-[#0A2239]"
-              />
-              <span className="shrink-0 text-[11px] font-bold text-[#52657A] tabular-nums">
-                {cat.items.length}
-              </span>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10.5px] font-bold text-[#52657A] mb-0.5">
+                  العنوان الكامل
+                </label>
+                <input
+                  type="text"
+                  value={cat.title}
+                  onChange={(e) => onUpdateCategory(cat.id, { title: e.target.value })}
+                  className="w-full min-h-[38px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 font-display text-[13px] font-extrabold text-[#0A2239]"
+                />
+              </div>
+              <div>
+                <label className="block text-[10.5px] font-bold text-[#52657A] mb-0.5">
+                  الاسم المختصر (الشريط)
+                </label>
+                <input
+                  type="text"
+                  value={cat.shortTitle}
+                  onChange={(e) => onUpdateCategory(cat.id, { shortTitle: e.target.value })}
+                  className="w-full min-h-[38px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[12.5px] font-bold text-[#0A2239]"
+                />
+              </div>
             </div>
 
-            <div className="flex items-center justify-between gap-1.5">
+            <div>
+              <label className="block text-[10.5px] font-bold text-[#52657A] mb-0.5">
+                الوصف الفرعي
+              </label>
+              <input
+                type="text"
+                value={cat.subtitle}
+                onChange={(e) => onUpdateCategory(cat.id, { subtitle: e.target.value })}
+                className="w-full min-h-[36px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[12px]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10.5px] font-bold text-[#52657A] mb-0.5">
+                  البادج (اختياري)
+                </label>
+                <input
+                  type="text"
+                  value={cat.badge ?? ''}
+                  onChange={(e) =>
+                    onUpdateCategory(cat.id, { badge: e.target.value || undefined })
+                  }
+                  placeholder="مثال: طازج يومياً"
+                  className="w-full min-h-[36px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[12px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10.5px] font-bold text-[#52657A] mb-0.5">
+                  الأيقونة
+                </label>
+                <select
+                  value={cat.iconName}
+                  onChange={(e) =>
+                    onUpdateCategory(cat.id, {
+                      iconName: e.target.value as MenuCategory['iconName'],
+                    })
+                  }
+                  className="w-full min-h-[36px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2 text-[12px] font-bold"
+                >
+                  {ICON_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -239,6 +317,9 @@ export function AdminManageTab({
                 >
                   <ArrowDown className="w-4 h-4" />
                 </button>
+                <span className="text-[11px] font-bold text-[#52657A] px-1 tabular-nums">
+                  {cat.items.length} صنف
+                </span>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -258,11 +339,11 @@ export function AdminManageTab({
                 <button
                   type="button"
                   onClick={() => {
-                    if (
-                      window.confirm(
-                        `هل أنت متأكد من حذف قسم "${cat.title}" (${cat.items.length} صنف)؟`
-                      )
-                    ) {
+                    const warn =
+                      cat.items.length > 0
+                        ? `تحذير: القسم يحتوي على ${cat.items.length} صنف سيتم حذفها معه! هل أنت متأكد من حذف "${cat.title}"؟`
+                        : `هل أنت متأكد من حذف قسم "${cat.title}"؟`;
+                    if (window.confirm(warn)) {
                       onDeleteCategory(cat.id);
                     }
                   }}
@@ -284,14 +365,23 @@ export function AdminManageTab({
           <h3 className="font-display text-[13.5px] font-black text-[#0A2239]">
             إضافة قسم جديد
           </h3>
-          <input
-            type="text"
-            required
-            value={newCatTitle}
-            onChange={(e) => setNewCatTitle(e.target.value)}
-            placeholder="اسم القسم الجديد"
-            className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[13px]"
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              required
+              value={newCatTitle}
+              onChange={(e) => setNewCatTitle(e.target.value)}
+              placeholder="اسم القسم"
+              className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[13px]"
+            />
+            <input
+              type="text"
+              value={newCatShortTitle}
+              onChange={(e) => setNewCatShortTitle(e.target.value)}
+              placeholder="اسم مختصر"
+              className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[13px]"
+            />
+          </div>
           <input
             type="text"
             value={newCatSubtitle}
@@ -299,6 +389,26 @@ export function AdminManageTab({
             placeholder="وصف مختصر للقسم (اختياري)"
             className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[12.5px]"
           />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={newCatBadge}
+              onChange={(e) => setNewCatBadge(e.target.value)}
+              placeholder="بادج (اختياري)"
+              className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[12.5px]"
+            />
+            <select
+              value={newCatIcon}
+              onChange={(e) => setNewCatIcon(e.target.value as MenuCategory['iconName'])}
+              className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-2 text-[12.5px] font-bold"
+            >
+              {ICON_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             type="submit"
             className="w-full min-h-[42px] rounded-xl bg-[#0A2239] text-white font-display font-bold text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer"

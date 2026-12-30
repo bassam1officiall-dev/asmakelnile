@@ -17,15 +17,42 @@ interface ItemCustomizationSheetProps {
   onClose: () => void;
 }
 
+function buildWeightOption(value: number) {
+  const known = WEIGHT_OPTIONS.find((opt) => opt.value === value);
+  if (known) return known;
+  return {
+    value,
+    label: `${value} كيلو`,
+    shortLabel: `${value} كيلو`,
+  };
+}
+
 function getWeightOptionsForItem(target: MenuItem | null) {
   if (!target) return WEIGHT_OPTIONS;
+
+  let rawValues: number[];
   if (target.allowedWeights && target.allowedWeights.length > 0) {
-    return WEIGHT_OPTIONS.filter((opt) => target.allowedWeights!.includes(opt.value));
+    rawValues = target.allowedWeights.filter((v) => typeof v === 'number' && v > 0);
+  } else {
+    rawValues = WEIGHT_OPTIONS.map((o) => o.value);
   }
-  if (target.categoryId === 'fresh-fish' && !target.allowQuarterKg) {
-    return WEIGHT_OPTIONS.filter((opt) => opt.value !== 0.25);
+
+  // Respect allowQuarterKg explicitly
+  if (target.allowQuarterKg === false) {
+    rawValues = rawValues.filter((v) => v !== 0.25);
+  } else if (target.categoryId === 'fresh-fish' && !target.allowQuarterKg) {
+    rawValues = rawValues.filter((v) => v !== 0.25);
+  } else if (target.allowQuarterKg === true && !rawValues.includes(0.25)) {
+    rawValues = [0.25, ...rawValues];
   }
-  return WEIGHT_OPTIONS;
+
+  // De-duplicate while preserving admin's exact order
+  const unique: number[] = [];
+  for (const v of rawValues) {
+    if (!unique.includes(v)) unique.push(v);
+  }
+
+  return unique.map(buildWeightOption);
 }
 
 export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheetProps) {
@@ -100,8 +127,8 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
     let weightKg: number | undefined;
 
     if (item.mechanic === 'by_weight') {
-      const opt = WEIGHT_OPTIONS.find((w) => w.value === selectedWeight);
-      selectedLabel = opt?.shortLabel ?? `${selectedWeight} كيلو`;
+      const opt = buildWeightOption(selectedWeight);
+      selectedLabel = opt.shortLabel;
       weightKg = selectedWeight;
     } else if (item.mechanic === 'fixed_meal') {
       selectedLabel = 'وجبة كاملة';
@@ -283,11 +310,17 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
 
                   <div
                     className={`grid gap-2 ${
-                      item.sizes.xlarge !== undefined ? 'grid-cols-2' : 'grid-cols-3'
+                      item.sizes.xlarge !== undefined && item.sizes.xlarge > 0
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
                     }`}
                   >
                     {(['small', 'medium', 'large', 'xlarge'] as Array<keyof SizePrices>)
-                      .filter((key) => item.sizes![key] !== undefined)
+                      .filter((key) => {
+                        const val = item.sizes![key];
+                        if (key === 'xlarge') return val !== undefined && val > 0;
+                        return val !== undefined;
+                      })
                       .map((key) => {
                         const active = selectedSize === key;
                         return (

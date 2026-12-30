@@ -121,7 +121,7 @@ export function MenuItemCard({ item, onCustomize }: MenuItemCardProps) {
                     {formatEGP(item.sizes.large)} ج
                   </strong>
                 </span>
-                {item.sizes.xlarge !== undefined && (
+                {item.sizes.xlarge !== undefined && item.sizes.xlarge > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#FAFBFD] border border-[#E6EEF5] px-2 py-0.5 text-[11.5px] tabular-nums">
                     <span className="text-[#52657A]">كبير جداً</span>
                     <strong className="font-display font-extrabold text-[#0A2239]">

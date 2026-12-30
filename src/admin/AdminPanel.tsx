@@ -236,6 +236,106 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
     setDirtyCount((c) => c + 1);
   };
 
+  const handleDuplicateItem = (categoryId: string, item: MenuItem) => {
+    const copy: MenuItem = {
+      ...item,
+      id: `${item.id}-copy-${Date.now()}`,
+      name: `${item.name} (نسخة)`,
+      ...(item.includedSides ? { includedSides: [...item.includedSides] } : {}),
+      ...(item.cookingOptions ? { cookingOptions: [...item.cookingOptions] } : {}),
+      ...(item.sauceOptions ? { sauceOptions: [...item.sauceOptions] } : {}),
+      ...(item.allowedWeights ? { allowedWeights: [...item.allowedWeights] } : {}),
+      ...(item.keywords ? { keywords: [...item.keywords] } : {}),
+      ...(item.sizes ? { sizes: { ...item.sizes } } : {}),
+    };
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) => {
+              if (cat.id !== categoryId) return cat;
+              const idx = cat.items.findIndex((i) => i.id === item.id);
+              const nextItems = [...cat.items];
+              nextItems.splice(idx + 1, 0, copy);
+              return { ...cat, items: nextItems };
+            }),
+          }
+    );
+    setDirtyCount((c) => c + 1);
+    setNotice({
+      type: 'ok',
+      text: `تم تكرار "${item.name}" — اضغط حفظ ونشر لاعتماده.`,
+    });
+  };
+
+  const handleMoveItemToCategory = (
+    fromCatId: string,
+    itemId: string,
+    toCatId: string
+  ) => {
+    if (fromCatId === toCatId) return;
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const fromCat = prev.categories.find((c) => c.id === fromCatId);
+      const itemToMove = fromCat?.items.find((i) => i.id === itemId);
+      if (!itemToMove) return prev;
+      const updatedItem: MenuItem = { ...itemToMove, categoryId: toCatId };
+      return {
+        ...prev,
+        categories: prev.categories.map((cat) => {
+          if (cat.id === fromCatId) {
+            return { ...cat, items: cat.items.filter((i) => i.id !== itemId) };
+          }
+          if (cat.id === toCatId) {
+            return { ...cat, items: [updatedItem, ...cat.items] };
+          }
+          return cat;
+        }),
+      };
+    });
+    setDirtyCount((c) => c + 1);
+    setNotice({ type: 'ok', text: 'تم نقل الصنف للقسم الجديد — اضغط حفظ ونشر.' });
+  };
+
+  const handleBulkUpdateCategory = (
+    categoryId: string,
+    matcher: (item: MenuItem) => boolean,
+    patch: Partial<MenuItem>,
+    label: string
+  ) => {
+    const targetCat = draft.categories.find((c) => c.id === categoryId);
+    const count = targetCat ? targetCat.items.filter(matcher).length : 0;
+    if (
+      count === 0 ||
+      !window.confirm(`تطبيق نفس ${label} على ${count} صنف داخل "${targetCat?.title}"؟`)
+    ) {
+      return;
+    }
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId
+                ? cat
+                : {
+                    ...cat,
+                    items: cat.items.map((item) =>
+                      matcher(item) ? { ...item, ...patch } : item
+                    ),
+                  }
+            ),
+          }
+    );
+    setDirtyCount((c) => c + 1);
+    setNotice({
+      type: 'ok',
+      text: `تم تطبيق ${label} على ${count} صنف — اضغط حفظ ونشر.`,
+    });
+  };
+
   const handleAddItem = (categoryId: string, newItem: MenuItem) => {
     setDraft((prev) =>
       !prev
@@ -476,7 +576,10 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
               categories={draft.categories}
               onUpdateItem={handleUpdateItem}
               onDeleteItem={handleDeleteItem}
+              onDuplicateItem={handleDuplicateItem}
               onMoveItem={handleMoveItem}
+              onMoveItemToCategory={handleMoveItemToCategory}
+              onBulkUpdateCategory={handleBulkUpdateCategory}
             />
           )}
           {activeTab === 'categories' && (
