@@ -1,16 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, Lock, LogIn } from 'lucide-react';
-import { loginAdmin } from '../data/menuRepository';
-import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
-import { MosaicTrim } from '../components/MosaicTrim';
+import { loginAdmin } from '../data/menuRepository.ts';
+import { RESTAURANT_CONFIG } from '../data/restaurantConfig.ts';
+import { MosaicTrim } from '../components/MosaicTrim.tsx';
 
 interface AdminAuthGateProps {
-  onAuthenticated: (username: string) => void;
+  onAuthenticated: (email: string) => void;
   onGoHome: () => void;
 }
 
 export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps) {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -20,15 +20,15 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
     setError('');
     setLoading(true);
     try {
-      const res = await loginAdmin(username, password);
+      const res = await loginAdmin(email, password);
       if (res.authenticated && res.username) {
         onAuthenticated(res.username);
       } else {
-        setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+        setError('الإيميل أو كلمة المرور غير صحيحة');
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'اسم المستخدم أو كلمة المرور غير صحيحة'
+        err instanceof Error ? err.message : 'الإيميل أو كلمة المرور غير صحيحة'
       );
     } finally {
       setLoading(false);
@@ -82,7 +82,7 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
                   تسجيل دخول الإدارة
                 </h2>
                 <p className="text-[11.5px] text-[#52657A]">
-                  تحقق آمن من السيرفر — جلسة محفوظة 7 أيام
+                  دخول آمن عبر Firebase Auth
                 </p>
               </div>
             </div>
@@ -90,19 +90,19 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
               <div>
                 <label
-                  htmlFor="admin-user"
+                  htmlFor="admin-email"
                   className="block text-[12px] font-bold text-[#0A2239] mb-1"
                 >
-                  اسم المستخدم
+                  الإيميل
                 </label>
                 <input
-                  id="admin-user"
-                  type="text"
+                  id="admin-email"
+                  type="email"
                   dir="ltr"
                   required
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
                 />
               </div>

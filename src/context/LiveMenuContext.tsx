@@ -10,105 +10,89 @@ import {
 import {
   flattenLiveMenuItems,
   stripItemsFromCategories,
-  type MenuFile,
-} from '../types/liveMenu';
-import {
-  MENU_CATEGORIES,
-  MENU_ITEMS,
-  type MenuCategory,
-  type MenuItem,
-} from '../data/menuData';
-import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
-import { fetchPublicMenu, readCachedMenu } from '../data/menuRepository';
-
-function buildStaticFallback(): MenuFile {
-  return {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'static-fallback',
-    settings: {
-      isStoreOpen: true,
-      closedNotice: 'المطعم مغلق حالياً للراحة اليومية — نفتح يومياً من 11:00 ص حتى 3:00 ص.',
-      hours: { open: '11:00', close: '03:00' },
-      announcementBanner: { enabled: false, text: '' },
-      bridalTraysBanner: {
-        enabled: true,
-        startingPrice: 1000,
-        text: RESTAURANT_CONFIG.bridalTrays.subtitle,
-      },
-      outOfStockBehavior: 'show_badge',
-      primaryWhatsapp: RESTAURANT_CONFIG.whatsappNumber,
-      phoneNumbers: RESTAURANT_CONFIG.phones.map((p) => p.number),
-      addressLines: [RESTAURANT_CONFIG.location],
-    },
-    categories: MENU_CATEGORIES.map((cat) => ({
-      ...cat,
-      hidden: false,
-      items: MENU_ITEMS.filter((i) => i.categoryId === cat.id),
-    })),
-  };
-}
+  type LiveMenu,
+} from '../types/liveMenu.ts';
+import type { MenuCategory, MenuItem } from '../data/menuData.ts';
+import { getMissingFirebaseEnvVar } from '../lib/firebase.ts';
+import { loadMenu, readCachedMenu } from '../data/menuRepository.ts';
 
 interface LiveMenuContextValue {
-  liveMenu: MenuFile;
+  liveMenu: LiveMenu | null;
   categories: MenuCategory[];
   items: MenuItem[];
   historyCount: number;
-  storageMode?: 'vercel-blob' | 'local-file';
+  storageMode: 'firestore';
   isPreview: boolean;
+  isOfflineFallback: boolean;
+  isLoading: boolean;
   isSyncing: boolean;
   syncError: string | null;
+  missingEnvVar: string | null;
   refreshLiveMenu: () => Promise<void>;
-  applySavedMenu: (next: MenuFile, nextHistoryCount?: number) => void;
+  applySavedMenu: (next: LiveMenu, nextHistoryCount?: number) => void;
 }
 
 const LiveMenuContext = createContext<LiveMenuContextValue | null>(null);
 
 export function LiveMenuProvider({ children }: { children: ReactNode }) {
-  const [liveMenu, setLiveMenu] = useState<MenuFile>(
-    () => readCachedMenu() ?? buildStaticFallback()
-  );
+  const missingEnvVar = getMissingFirebaseEnvVar();
+
+  const [liveMenu, setLiveMenu] = useState<LiveMenu | null>(() => readCachedMenu());
   const [historyCount, setHistoryCount] = useState<number>(0);
-  const [storageMode, setStorageMode] = useState<'vercel-blob' | 'local-file' | undefined>(
-    undefined
-  );
   const [isPreview, setIsPreview] = useState<boolean>(false);
+  const [isOfflineFallback, setIsOfflineFallback] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !readCachedMenu() && !missingEnvVar);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(
+    missingEnvVar ? `إعدادات Firebase ناقصة: ${missingEnvVar}` : null
+  );
 
   const refreshLiveMenu = useCallback(async () => {
+    if (missingEnvVar) {
+      setSyncError(`إعدادات Firebase ناقصة: ${missingEnvVar}`);
+      setIsLoading(false);
+      return;
+    }
+
     setIsSyncing(true);
     setSyncError(null);
     try {
-      const result = await fetchPublicMenu();
+      const result = await loadMenu();
       setLiveMenu(result.menu);
       setHistoryCount(result.historyCount);
-      setStorageMode(result.storageMode);
-      setIsPreview(result.isPreview);
+      setIsPreview(Boolean(result.isPreview));
+      setIsOfflineFallback(Boolean(result.isOfflineFallback));
     } catch (err) {
       setSyncError(
-        err instanceof Error
-          ? err.message
-          : 'تعذر تحميل المنيو — يتم عرض النسخة المحفوظة.'
+        err instanceof Error ? err.message : 'المنيو لسه متعملش استيراد'
       );
     } finally {
+      setIsLoading(false);
       setIsSyncing(false);
     }
-  }, []);
+  }, [missingEnvVar]);
 
   useEffect(() => {
     void refreshLiveMenu();
   }, [refreshLiveMenu]);
 
-  const applySavedMenu = useCallback((next: MenuFile, nextHistoryCount?: number) => {
+  const applySavedMenu = useCallback((next: LiveMenu, nextHistoryCount?: number) => {
     setLiveMenu(next);
+    setIsOfflineFallback(false);
+    setSyncError(null);
     if (typeof nextHistoryCount === 'number') {
       setHistoryCount(nextHistoryCount);
     }
   }, []);
 
-  const categories = useMemo(() => stripItemsFromCategories(liveMenu, false), [liveMenu]);
-  const items = useMemo(() => flattenLiveMenuItems(liveMenu), [liveMenu]);
+  const categories = useMemo(
+    () => (liveMenu ? stripItemsFromCategories(liveMenu, false) : []),
+    [liveMenu]
+  );
+  const items = useMemo(
+    () => (liveMenu ? flattenLiveMenuItems(liveMenu) : []),
+    [liveMenu]
+  );
 
   const value = useMemo<LiveMenuContextValue>(
     () => ({
@@ -116,10 +100,13 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
       categories,
       items,
       historyCount,
-      storageMode,
+      storageMode: 'firestore',
       isPreview,
+      isOfflineFallback,
+      isLoading,
       isSyncing,
       syncError,
+      missingEnvVar,
       refreshLiveMenu,
       applySavedMenu,
     }),
@@ -128,10 +115,12 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
       categories,
       items,
       historyCount,
-      storageMode,
       isPreview,
+      isOfflineFallback,
+      isLoading,
       isSyncing,
       syncError,
+      missingEnvVar,
       refreshLiveMenu,
       applySavedMenu,
     ]

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Download,
   Eye,
   LayoutGrid,
   LogOut,
@@ -11,25 +12,27 @@ import {
   Settings,
   Tag,
 } from 'lucide-react';
+import seedMenuJson from '../../seed/menu.json';
 import {
-  checkAuthSession,
+  importSeedMenu,
   logoutAdmin,
-  rollbackLiveMenu,
-  saveLiveMenu,
+  rollback,
+  saveMenu,
   savePreviewDraft,
-} from '../data/menuRepository';
-import { useLiveMenu } from '../context/LiveMenuContext';
+  subscribeAuthState,
+} from '../data/menuRepository.ts';
+import { useLiveMenu } from '../context/LiveMenuContext.tsx';
 import type {
+  LiveMenu,
   LiveMenuCategory,
-  MenuFile,
   MenuFileSettings,
-} from '../types/liveMenu';
-import type { MenuItem } from '../data/menuData';
-import { MosaicTrim } from '../components/MosaicTrim';
-import { AdminAuthGate } from './AdminAuthGate';
-import { AdminPricesTab } from './AdminPricesTab';
-import { AdminSettingsTab } from './AdminSettingsTab';
-import { AdminManageTab } from './AdminManageTab';
+} from '../types/liveMenu.ts';
+import type { MenuItem } from '../data/menuData.ts';
+import { MosaicTrim } from '../components/MosaicTrim.tsx';
+import { AdminAuthGate } from './AdminAuthGate.tsx';
+import { AdminPricesTab } from './AdminPricesTab.tsx';
+import { AdminSettingsTab } from './AdminSettingsTab.tsx';
+import { AdminManageTab } from './AdminManageTab.tsx';
 
 type AdminTab = 'items' | 'categories' | 'settings';
 
@@ -38,29 +41,47 @@ interface AdminPanelProps {
 }
 
 export function AdminPanel({ onGoHome }: AdminPanelProps) {
-  const { liveMenu, historyCount, storageMode, applySavedMenu } = useLiveMenu();
+  const { liveMenu, historyCount, missingEnvVar, applySavedMenu } = useLiveMenu();
   const [adminUser, setAdminUser] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState<boolean>(false);
 
-  const [draft, setDraft] = useState<MenuFile>(liveMenu);
+  const [draft, setDraft] = useState<LiveMenu | null>(liveMenu);
   const [activeTab, setActiveTab] = useState<AdminTab>('items');
   const [dirtyCount, setDirtyCount] = useState<number>(0);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveUnconfirmed, setSaveUnconfirmed] = useState<boolean>(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'warn'; text: string } | null>(null);
 
   useEffect(() => {
-    void checkAuthSession()
-      .then((res) => {
-        setAdminUser(res.authenticated ? (res.username ?? 'admin') : null);
-      })
-      .finally(() => setAuthChecked(true));
-  }, []);
+    if (missingEnvVar) {
+      setAuthChecked(true);
+      return;
+    }
+    const unsub = subscribeAuthState((user) => {
+      setAdminUser(user ? (user.email ?? user.uid) : null);
+      setAuthChecked(true);
+    });
+    return () => unsub();
+  }, [missingEnvVar]);
 
   useEffect(() => {
-    if (dirtyCount === 0) {
+    if (dirtyCount === 0 && liveMenu) {
       setDraft(liveMenu);
     }
   }, [liveMenu, dirtyCount]);
+
+  if (missingEnvVar) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAFBFD] text-center">
+        <div className="rounded-2xl bg-white border border-[#D94E1F]/40 p-6 max-w-sm space-y-2">
+          <AlertTriangle className="w-8 h-8 text-[#D94E1F] mx-auto" />
+          <p className="font-display font-black text-[#0A2239]">
+            إعدادات Firebase ناقصة: {missingEnvVar}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const handleLogout = async () => {
     await logoutAdmin();
@@ -79,9 +100,81 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
   if (!adminUser) {
     return (
       <AdminAuthGate
-        onAuthenticated={(user) => setAdminUser(user)}
+        onAuthenticated={(email) => setAdminUser(email)}
         onGoHome={onGoHome}
       />
+    );
+  }
+
+  const handleImportSeed = async () => {
+    if (liveMenu) {
+      const ok = window.confirm(
+        'المنيو موجود بالفعل في Firestore! هل أنت متأكد من استبداله بنسخة seed/menu.json؟'
+      );
+      if (!ok) return;
+    }
+    setIsSaving(true);
+    setNotice(null);
+    setSaveUnconfirmed(false);
+    try {
+      const imported = await importSeedMenu(seedMenuJson as LiveMenu);
+      setDraft(imported.menu);
+      applySavedMenu(imported.menu, imported.historyCount);
+      setDirtyCount(0);
+      setNotice({
+        type: 'ok',
+        text: 'تم استيراد المحتوى الحالي (94 صنفاً في 12 قسماً) بنجاح إلى Firestore.',
+      });
+    } catch (err) {
+      setSaveUnconfirmed(true);
+      setNotice({
+        type: 'warn',
+        text: err instanceof Error ? err.message : 'تعذر استيراد المحتوى الحالي.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (!draft) {
+    return (
+      <div className="min-h-screen flex justify-center bg-[#F1F5F9]">
+        <div className="w-full max-w-[480px] min-h-screen bg-[#FAFBFD] flex flex-col">
+          <header className="bg-[#0A2239] text-white px-4 py-4 flex items-center justify-between">
+            <h1 className="font-display text-[17px] font-black">إدارة أسماك النيل الحوامدية</h1>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="rounded-full bg-white/10 hover:bg-[#D94E1F] px-3 py-1.5 text-[11.5px] font-display font-bold cursor-pointer"
+            >
+              خروج
+            </button>
+          </header>
+          <MosaicTrim />
+          <main className="flex-1 p-6 flex flex-col items-center justify-center text-center space-y-4">
+            <p className="font-display text-[17px] font-black text-[#0A2239]">
+              المنيو لسه متعملش استيراد
+            </p>
+            <p className="text-[13px] text-[#52657A]">
+              اضغط الزر بالأسفل لاستيراد المحتوى الحالي (94 صنفاً في 12 قسماً) مرة واحدة إلى Firestore.
+            </p>
+            {notice && (
+              <p className="rounded-xl bg-[#D94E1F]/10 border border-[#D94E1F]/30 px-3 py-2 text-[12px] font-bold text-[#A93812]">
+                {notice.text}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void handleImportSeed()}
+              className="min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] text-white font-display font-extrabold text-[14px] px-5 inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4.5 h-4.5" />
+              <span>{isSaving ? 'جاري الاستيراد...' : 'استيراد المحتوى الحالي'}</span>
+            </button>
+          </main>
+        </div>
+      </div>
     );
   }
 
@@ -90,55 +183,70 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
     itemId: string,
     patch: Partial<MenuItem>
   ) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId
-          ? cat
-          : {
-              ...cat,
-              items: cat.items.map((item) =>
-                item.id !== itemId ? item : { ...item, ...patch }
-              ),
-            }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId
+                ? cat
+                : {
+                    ...cat,
+                    items: cat.items.map((item) =>
+                      item.id !== itemId ? item : { ...item, ...patch }
+                    ),
+                  }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
   };
 
   const handleDeleteItem = (categoryId: string, itemId: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId
-          ? cat
-          : { ...cat, items: cat.items.filter((i) => i.id !== itemId) }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId
+                ? cat
+                : { ...cat, items: cat.items.filter((i) => i.id !== itemId) }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
   };
 
   const handleMoveItem = (categoryId: string, fromIndex: number, toIndex: number) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) => {
-        if (cat.id !== categoryId) return cat;
-        const items = [...cat.items];
-        const [moved] = items.splice(fromIndex, 1);
-        items.splice(toIndex, 0, moved);
-        return { ...cat, items };
-      }),
-    }));
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        categories: prev.categories.map((cat) => {
+          if (cat.id !== categoryId) return cat;
+          const items = [...cat.items];
+          const [moved] = items.splice(fromIndex, 1);
+          items.splice(toIndex, 0, moved);
+          return { ...cat, items };
+        }),
+      };
+    });
     setDirtyCount((c) => c + 1);
   };
 
   const handleAddItem = (categoryId: string, newItem: MenuItem) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId ? cat : { ...cat, items: [newItem, ...cat.items] }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId ? cat : { ...cat, items: [newItem, ...cat.items] }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
     setNotice({
       type: 'ok',
@@ -147,7 +255,7 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
   };
 
   const handleAddCategory = (newCat: LiveMenuCategory) => {
-    setDraft((prev) => ({ ...prev, categories: [...prev.categories, newCat] }));
+    setDraft((prev) => (!prev ? prev : { ...prev, categories: [...prev.categories, newCat] }));
     setDirtyCount((c) => c + 1);
   };
 
@@ -155,17 +263,22 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
     categoryId: string,
     patch: Partial<LiveMenuCategory>
   ) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId ? cat : { ...cat, ...patch }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId ? cat : { ...cat, ...patch }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
   };
 
   const handleMoveCategory = (fromIndex: number, toIndex: number) => {
     setDraft((prev) => {
+      if (!prev) return prev;
       const cats = [...prev.categories];
       const [moved] = cats.splice(fromIndex, 1);
       cats.splice(toIndex, 0, moved);
@@ -175,15 +288,18 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
   };
 
   const handleDeleteCategory = (categoryId: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.filter((c) => c.id !== categoryId),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : { ...prev, categories: prev.categories.filter((c) => c.id !== categoryId) }
+    );
     setDirtyCount((c) => c + 1);
   };
 
   const handleUpdateSettings = (patch: Partial<MenuFileSettings>) => {
-    setDraft((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+    setDraft((prev) =>
+      !prev ? prev : { ...prev, settings: { ...prev.settings, ...patch } }
+    );
     setDirtyCount((c) => c + 1);
   };
 
@@ -195,8 +311,9 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
   const handleSave = async () => {
     setIsSaving(true);
     setNotice(null);
+    setSaveUnconfirmed(false);
     try {
-      const saved = await saveLiveMenu(draft);
+      const saved = await saveMenu(draft);
       setDraft(saved.menu);
       applySavedMenu(saved.menu, saved.historyCount);
       setDirtyCount(0);
@@ -205,9 +322,10 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
         text: `تم حفظ ونشر المنيو فوراً (إصدار #${saved.menu.version})`,
       });
     } catch (err) {
+      setSaveUnconfirmed(true);
       setNotice({
         type: 'warn',
-        text: err instanceof Error ? err.message : 'تعذر حفظ المنيو.',
+        text: err instanceof Error ? err.message : 'الحفظ مش متأكد',
       });
     } finally {
       setIsSaving(false);
@@ -218,8 +336,9 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
     if (!window.confirm('هل تريد الرجوع لآخر نسخة محفوظة؟')) return;
     setIsSaving(true);
     setNotice(null);
+    setSaveUnconfirmed(false);
     try {
-      const result = await rollbackLiveMenu();
+      const result = await rollback();
       setDraft(result.menu);
       applySavedMenu(result.menu, result.historyCount);
       setDirtyCount(0);
@@ -228,6 +347,7 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
         text: `تم الرجوع بنجاح إلى الإصدار #${result.menu.version}`,
       });
     } catch (err) {
+      setSaveUnconfirmed(true);
       setNotice({
         type: 'warn',
         text: err instanceof Error ? err.message : 'لا توجد نسخة سابقة للرجوع إليها.',
@@ -236,6 +356,13 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
       setIsSaving(false);
     }
   };
+
+  const formattedDate = new Date(draft.updatedAt).toLocaleString('ar-EG', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: 'numeric',
+    month: 'short',
+  });
 
   return (
     <div className="min-h-screen flex justify-center bg-[#F1F5F9]">
@@ -266,17 +393,20 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
           <h1 className="font-display text-[17.5px] font-black leading-tight">
             إدارة أسماك النيل الحوامدية
           </h1>
-          <p className="text-[11px] text-[#CBE0F5] mt-0.5 tabular-nums">
-            إصدار #{draft.version} • {storageMode === 'vercel-blob' ? 'Vercel Blob' : 'تخزين محلي'} • آخر حفظ: {draft.updatedBy} (
-            {new Date(draft.updatedAt).toLocaleString('ar-EG', {
-              hour: '2-digit',
-              minute: '2-digit',
-              day: 'numeric',
-              month: 'short',
-            })}
-            )
-          </p>
         </header>
+
+        {/* Status Bar (turns red if save is unconfirmed) */}
+        <div
+          className={`px-4 py-2 text-[11.5px] font-display font-bold tabular-nums flex items-center justify-between gap-2 ${
+            saveUnconfirmed
+              ? 'bg-[#D94E1F] text-white'
+              : 'bg-[#07192B] text-[#CBE0F5]'
+          }`}
+        >
+          <span className="truncate">
+            آخر حفظ: نسخة {draft.version} — {formattedDate} — بواسطة {draft.updatedBy}
+          </span>
+        </div>
         <MosaicTrim />
 
         {/* Tabs */}

@@ -50,7 +50,16 @@ export function App() {
 }
 
 function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
-  const { liveMenu, categories, items, isPreview } = useLiveMenu();
+  const {
+    liveMenu,
+    categories,
+    items,
+    isPreview,
+    isOfflineFallback,
+    isLoading,
+    missingEnvVar,
+    syncError,
+  } = useLiveMenu();
   const [activeCategoryId, setActiveCategoryId] = useState<string>(
     categories[0]?.id ?? 'offers'
   );
@@ -65,6 +74,7 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
   const isScrollingByClick = useRef(false);
 
   const popularItems = useMemo(() => {
+    if (!liveMenu) return [];
     const behavior = liveMenu.settings.outOfStockBehavior;
     const markedPopular = items.filter((item) => item.isPopular);
     const pool =
@@ -74,10 +84,11 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
             (i): i is MenuItem => Boolean(i)
           );
     return behavior === 'hide' ? pool.filter((item) => item.isAvailable) : pool;
-  }, [items, liveMenu.settings.outOfStockBehavior]);
+  }, [items, liveMenu]);
 
   // Filtered categories & items based on Arabic-normalized search + outOfStockBehavior
   const filteredByCategory = useMemo(() => {
+    if (!liveMenu) return [];
     const query = searchQuery.trim();
     const hideOutOfStock = liveMenu.settings.outOfStockBehavior === 'hide';
 
@@ -97,7 +108,7 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
       });
       return { category, items: catItems };
     });
-  }, [categories, items, searchQuery, liveMenu.settings.outOfStockBehavior]);
+  }, [categories, items, searchQuery, liveMenu]);
 
   const totalMatches = useMemo(
     () => filteredByCategory.reduce((sum, group) => sum + group.items.length, 0),
@@ -147,6 +158,46 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
     }
   };
 
+  if (missingEnvVar) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAFBFD] text-center">
+        <div className="rounded-2xl bg-white border border-[#D94E1F]/40 p-6 max-w-sm space-y-2">
+          <p className="font-display text-[16px] font-black text-[#0A2239]">
+            إعدادات Firebase ناقصة: {missingEnvVar}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading && !liveMenu) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFBFD] font-display font-bold text-[#0A2239]">
+        جاري تحميل المنيو...
+      </div>
+    );
+  }
+
+  if (!liveMenu) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[#FAFBFD] text-center space-y-3">
+        <h1 className="font-display text-[20px] font-black text-[#0A2239]">
+          المنيو بيتحدث
+        </h1>
+        <p className="text-[13px] text-[#52657A]">
+          {syncError || 'يرجى المحاولة بعد قليل.'}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenAdmin}
+          className="text-[12px] font-display font-bold text-[#0066B2] underline cursor-pointer"
+        >
+          دخول الإدارة
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex justify-center">
       {/* Centered Mobile-First App Shell (480px max width on desktop) */}
@@ -155,6 +206,18 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
           hasCartItems ? 'pb-24' : 'pb-0'
         }`}
       >
+        {isOfflineFallback && (
+          <div className="bg-amber-500 text-[#0A2239] px-4 py-1.5 text-[11.5px] font-display font-extrabold text-center tabular-nums">
+            أوفلاين — آخر تحديث{' '}
+            {new Date(liveMenu.updatedAt).toLocaleString('ar-EG', {
+              hour: '2-digit',
+              minute: '2-digit',
+              day: 'numeric',
+              month: 'short',
+            })}
+          </div>
+        )}
+
         {isPreview && (
           <div className="bg-[#0066B2] text-white px-4 py-2 text-[12px] font-display font-bold flex items-center justify-between gap-2">
             <span>وضع المعاينة — البيانات غير منشورة بعد</span>

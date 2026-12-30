@@ -2,7 +2,7 @@ import type { MenuCategory, MenuItem } from '../data/menuData.ts';
 
 export type OutOfStockBehavior = 'hide' | 'show_badge';
 
-export interface MenuFileSettings {
+export interface MenuSettings {
   isStoreOpen: boolean;
   closedNotice: string;
   hours: {
@@ -29,33 +29,33 @@ export interface LiveMenuCategory extends MenuCategory {
   items: MenuItem[];
 }
 
-export interface MenuFile {
+export interface LiveMenu {
   version: number;
   updatedAt: string;
   updatedBy: string;
-  settings: MenuFileSettings;
+  settings: MenuSettings;
   categories: LiveMenuCategory[];
 }
 
-export interface AdminConfig {
-  username: string;
-  password: string;
-  repoOwner: string;
-  repoName: string;
-  branch: string;
-  menuPath: string;
+export interface HistoryEntry {
+  version: number;
+  updatedAt: string;
+  updatedBy: string;
+  menu: LiveMenu;
 }
 
-// Convenience aliases for existing imports
-export type LiveMenuSettings = MenuFileSettings;
-export type LiveMenuDocument = MenuFile;
+// Convenience aliases for existing imports across the UI
+export type MenuFileSettings = MenuSettings;
+export type MenuFile = LiveMenu;
+export type LiveMenuSettings = MenuSettings;
+export type LiveMenuDocument = LiveMenu;
 
-export function flattenLiveMenuItems(doc: MenuFile): MenuItem[] {
+export function flattenLiveMenuItems(doc: LiveMenu): MenuItem[] {
   return doc.categories.flatMap((cat) => cat.items);
 }
 
 export function stripItemsFromCategories(
-  doc: MenuFile,
+  doc: LiveMenu,
   includeHidden = false
 ): MenuCategory[] {
   return doc.categories
