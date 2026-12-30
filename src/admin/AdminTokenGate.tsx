@@ -84,7 +84,6 @@ export function AdminTokenGate({
                 <li>
                   Permissions: <strong>Contents = Read and write</strong>
                 </li>
-                <li>مدة صلاحية قصيرة (مثلاً 90 يوم)</li>
               </ul>
             </div>
 

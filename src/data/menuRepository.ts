@@ -71,13 +71,6 @@ function decodeBase64ToUtf8(base64: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-export async function sha256Hex(plainText: string): Promise<string> {
-  const encoded = new TextEncoder().encode(plainText);
-  const buffer = await crypto.subtle.digest('SHA-256', encoded);
-  const bytes = Array.from(new Uint8Array(buffer));
-  return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 export function readCachedMenu(): MenuFile | null {
   try {
     const raw = localStorage.getItem(MENU_CACHE_KEY);
@@ -158,7 +151,7 @@ export async function fetchAdminConfig(): Promise<AdminConfig> {
   const data = (await res.json()) as Partial<AdminConfig>;
   if (
     !data.username ||
-    !data.passwordHash ||
+    !data.password ||
     !data.repoOwner ||
     !data.repoName ||
     !data.branch ||

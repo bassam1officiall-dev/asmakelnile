@@ -39,7 +39,7 @@ export interface MenuFile {
 
 export interface AdminConfig {
   username: string;
-  passwordHash: string;
+  password: string;
   repoOwner: string;
   repoName: string;
   branch: string;
