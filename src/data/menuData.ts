@@ -29,9 +29,11 @@ export interface MenuItem {
   description?: string;
   includedSides?: string[];
   cookingOptions?: string[];
+  cookingExtraPrices?: Record<string, number>;
   sauceOptions?: string[];
   allowQuarterKg?: boolean;
   allowedWeights?: number[];
+  weightPrices?: Record<string, number>;
   isAvailable: boolean;
   isPopular?: boolean;
   popularTag?: string;
@@ -1382,4 +1384,20 @@ export function getItemStartingPrice(item: MenuItem): number {
   if (item.mechanic === 'fixed_meal') return item.fixedPrice ?? 0;
   if (item.sizes) return item.sizes.small;
   return 0;
+}
+
+export function calculateWeightPrice(item: MenuItem, weight: number): number {
+  const custom = item.weightPrices?.[String(weight)];
+  if (typeof custom === 'number' && Number.isFinite(custom) && custom > 0) {
+    return Math.round(custom * 100) / 100;
+  }
+  return Math.round((item.pricePerKg ?? 0) * weight * 100) / 100;
+}
+
+export function getCookingExtraPrice(item: MenuItem, cookingStyle?: string): number {
+  if (!cookingStyle) return 0;
+  const extra = item.cookingExtraPrices?.[cookingStyle];
+  return typeof extra === 'number' && Number.isFinite(extra) && extra > 0
+    ? Math.round(extra * 100) / 100
+    : 0;
 }

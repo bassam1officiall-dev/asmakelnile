@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChefHat, Minus, Plus, Scale, ShoppingBag, X } from 'lucide-react';
 import {
+  calculateWeightPrice,
+  getCookingExtraPrice,
   DEFAULT_SAUCE_OPTIONS,
   FRESH_FISH_COOKING_OPTIONS,
   SIZE_LABELS,
@@ -107,16 +109,19 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
   }, [item]);
 
   const computeUnitPrice = (target: MenuItem): number => {
+    const cookingExtra =
+      target.mechanic === 'by_weight' || target.mechanic === 'size_and_cooking'
+        ? getCookingExtraPrice(target, selectedCooking)
+        : 0;
+    let base = 0;
     if (target.mechanic === 'by_weight') {
-      return Math.round((target.pricePerKg ?? 0) * selectedWeight * 100) / 100;
+      base = calculateWeightPrice(target, selectedWeight);
+    } else if (target.mechanic === 'fixed_meal') {
+      base = target.fixedPrice ?? 0;
+    } else if (target.sizes) {
+      base = target.sizes[selectedSize] ?? target.sizes.small;
     }
-    if (target.mechanic === 'fixed_meal') {
-      return target.fixedPrice ?? 0;
-    }
-    if (target.sizes) {
-      return target.sizes[selectedSize] ?? target.sizes.small;
-    }
-    return 0;
+    return Math.round((base + cookingExtra) * 100) / 100;
   };
 
   const handleAdd = () => {
@@ -262,7 +267,7 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
                   <div className="grid grid-cols-2 gap-2">
                     {weightOptions.map((opt) => {
                       const active = selectedWeight === opt.value;
-                      const calcPrice = Math.round((item.pricePerKg ?? 0) * opt.value * 100) / 100;
+                      const calcPrice = calculateWeightPrice(item, opt.value);
                       return (
                         <button
                           key={opt.value}
@@ -367,6 +372,7 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
                   <div className="flex flex-wrap gap-2">
                     {cookingList.map((style) => {
                       const active = selectedCooking === style;
+                      const extra = getCookingExtraPrice(item, style);
                       return (
                         <button
                           key={style}
@@ -380,6 +386,17 @@ export function ItemCustomizationSheet({ item, onClose }: ItemCustomizationSheet
                         >
                           {active && <Check className="w-3.5 h-3.5 text-[#F5B700]" />}
                           <span>{style}</span>
+                          {extra > 0 && (
+                            <span
+                              className={`text-[11px] font-black tabular-nums rounded-md px-1.5 py-0.5 ${
+                                active
+                                  ? 'bg-[#F5B700]/20 text-[#F5B700]'
+                                  : 'bg-[#EBF4FC] text-[#0066B2]'
+                              }`}
+                            >
+                              +{formatEGP(extra)} ج
+                            </span>
+                          )}
                         </button>
                       );
                     })}

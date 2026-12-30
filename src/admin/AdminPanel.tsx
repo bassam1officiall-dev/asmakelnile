@@ -243,8 +243,10 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
       name: `${item.name} (نسخة)`,
       ...(item.includedSides ? { includedSides: [...item.includedSides] } : {}),
       ...(item.cookingOptions ? { cookingOptions: [...item.cookingOptions] } : {}),
+      ...(item.cookingExtraPrices ? { cookingExtraPrices: { ...item.cookingExtraPrices } } : {}),
       ...(item.sauceOptions ? { sauceOptions: [...item.sauceOptions] } : {}),
       ...(item.allowedWeights ? { allowedWeights: [...item.allowedWeights] } : {}),
+      ...(item.weightPrices ? { weightPrices: { ...item.weightPrices } } : {}),
       ...(item.keywords ? { keywords: [...item.keywords] } : {}),
       ...(item.sizes ? { sizes: { ...item.sizes } } : {}),
     };

@@ -28,6 +28,7 @@ import type { LiveMenuCategory } from '../types/liveMenu.ts';
 import { matchesArabicQuery } from '../utils/arabicSearch.ts';
 import { formatEGP } from '../utils/whatsappFormatter.ts';
 import { EditableListEditor } from './EditableListEditor.tsx';
+import { CookingOptionsEditor } from './CookingOptionsEditor.tsx';
 
 const WEIGHT_PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 const COOKING_PRESETS = Array.from(
@@ -221,6 +222,28 @@ export function AdminPricesTab({
     const [moved] = current.splice(idx, 1);
     current.splice(target, 0, moved);
     onUpdateItem(catId, item.id, { allowedWeights: current });
+  };
+
+  const setCustomWeightPrice = (
+    catId: string,
+    item: MenuItem,
+    weight: number,
+    rawVal: string
+  ) => {
+    const key = String(weight);
+    const nextPrices: Record<string, number> = { ...(item.weightPrices ?? {}) };
+    const cleaned = rawVal.trim();
+    if (!cleaned) {
+      delete nextPrices[key];
+    } else {
+      const parsed = Number(cleaned);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        nextPrices[key] = Math.round(parsed * 100) / 100;
+      } else {
+        delete nextPrices[key];
+      }
+    }
+    onUpdateItem(catId, item.id, { weightPrices: nextPrices });
   };
 
   return (
@@ -646,21 +669,24 @@ export function AdminPricesTab({
                                 <Scale className="w-4 h-4 text-[#0066B2]" />
                                 إدارة الأوزان
                               </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onBulkUpdateCategory(
-                                    cat.id,
-                                    (target) => target.mechanic === 'by_weight',
-                                    {
-                                      allowedWeights: [...activeWeights],
-                                      allowQuarterKg: quarterAllowed,
-                                    },
-                                    'الأوزان'
-                                  )
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#0A2239] text-[#F5B700] px-2.5 py-1 text-[10.5px] font-display font-bold cursor-pointer"
-                              >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onBulkUpdateCategory(
+                                        cat.id,
+                                        (target) => target.mechanic === 'by_weight',
+                                        {
+                                          allowedWeights: [...activeWeights],
+                                          allowQuarterKg: quarterAllowed,
+                                          ...(item.weightPrices
+                                            ? { weightPrices: { ...item.weightPrices } }
+                                            : {}),
+                                        },
+                                        'الأوزان وأسعارها'
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg bg-[#0A2239] text-[#F5B700] px-2.5 py-1 text-[10.5px] font-display font-bold cursor-pointer"
+                                  >
                                 <Copy className="w-3 h-3" />
                                 <span>تطبيق على القسم</span>
                               </button>
@@ -706,22 +732,42 @@ export function AdminPricesTab({
                               })}
                             </div>
 
-                            {/* Active weights with live calculated price + reorder + remove */}
+                            {/* Active weights with independent custom price input + reorder + remove */}
                             <div className="space-y-1.5">
                               {activeWeights.map((w, wIdx) => {
-                                const calc = Math.round((item.pricePerKg ?? 0) * w * 100) / 100;
+                                const autoCalc = Math.round((item.pricePerKg ?? 0) * w * 100) / 100;
+                                const customPrice = item.weightPrices?.[String(w)];
                                 return (
                                   <div
                                     key={w}
-                                    className="flex items-center justify-between gap-2 rounded-lg bg-white border border-[#DCE8F4] px-2.5 py-1.5"
+                                    className="flex items-center justify-between gap-1.5 rounded-lg bg-white border border-[#DCE8F4] px-2.5 py-1.5"
                                   >
-                                    <div className="text-[12px] font-bold text-[#0A2239] tabular-nums">
-                                      {getWeightLabel(w)} ({w} كجم) ={' '}
-                                      <span className="text-[#0066B2]">
-                                        {formatEGP(calc)} ج.م
+                                    <div className="min-w-0 flex-1">
+                                      <span className="block text-[12px] font-bold text-[#0A2239] tabular-nums">
+                                        {getWeightLabel(w)} ({w} كجم)
+                                      </span>
+                                      <span className="block text-[10px] text-[#52657A]">
+                                        {customPrice !== undefined && customPrice > 0
+                                          ? 'سعر مستقل مخصص'
+                                          : `محسوب تلقائي: ${formatEGP(autoCalc)} ج.م`}
                                       </span>
                                     </div>
-                                    <div className="flex items-center gap-1">
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <input
+                                        type="number"
+                                        inputMode="numeric"
+                                        dir="ltr"
+                                        min="0"
+                                        value={customPrice !== undefined ? customPrice : ''}
+                                        onChange={(e) =>
+                                          setCustomWeightPrice(cat.id, item, w, e.target.value)
+                                        }
+                                        placeholder={formatEGP(autoCalc)}
+                                        aria-label={`سعر ${getWeightLabel(w)}`}
+                                        className="w-[66px] min-h-[34px] rounded-md bg-[#FAFBFD] border border-[#0066B2]/40 focus:border-[#0066B2] text-center font-display text-[13px] font-black text-[#0066B2] tabular-nums outline-none"
+                                      />
+                                      <span className="text-[10.5px] font-bold text-[#52657A]">ج</span>
                                       <button
                                         type="button"
                                         disabled={wIdx === 0}
@@ -778,26 +824,30 @@ export function AdminPricesTab({
                           </div>
                         )}
 
-                        {/* Cooking Options */}
+                        {/* Cooking Options + Optional Extra Price */}
                         {(item.mechanic === 'by_weight' ||
                           item.mechanic === 'size_and_cooking') && (
-                          <EditableListEditor
-                            label="طرق التسوية"
-                            items={item.cookingOptions ?? []}
+                          <CookingOptionsEditor
+                            options={item.cookingOptions ?? []}
+                            extraPrices={item.cookingExtraPrices ?? {}}
                             presets={COOKING_PRESETS}
-                            placeholder="إضافة طريقة تسوية جديدة..."
-                            onChange={(next) =>
-                              onUpdateItem(cat.id, item.id, { cookingOptions: next })
+                            onChange={(nextOptions, nextExtraPrices) =>
+                              onUpdateItem(cat.id, item.id, {
+                                cookingOptions: nextOptions,
+                                cookingExtraPrices: nextExtraPrices,
+                              })
                             }
-                            bulkLabel="تطبيق على القسم"
                             onBulkApply={() =>
                               onBulkUpdateCategory(
                                 cat.id,
                                 (target) =>
                                   target.mechanic === 'by_weight' ||
                                   target.mechanic === 'size_and_cooking',
-                                { cookingOptions: [...(item.cookingOptions ?? [])] },
-                                'طرق التسوية'
+                                {
+                                  cookingOptions: [...(item.cookingOptions ?? [])],
+                                  cookingExtraPrices: { ...(item.cookingExtraPrices ?? {}) },
+                                },
+                                'طرق التسوية وأسعارها الإضافية'
                               )
                             }
                           />
