@@ -60,13 +60,31 @@ export interface MenuCategory {
 }
 
 export const WEIGHT_OPTIONS: WeightOption[] = [
-  { value: 0.25, label: 'ربع كيلو (0.25 كجم)', shortLabel: 'ربع كيلو' },
-  { value: 0.5, label: 'نص كيلو (0.5 كجم)', shortLabel: 'نص كيلو' },
-  { value: 0.75, label: 'كيلو إلا ربع (0.75 كجم)', shortLabel: 'كيلو إلا ربع' },
+  { value: 0.125, label: 'ثمن كيلو (125 جم)', shortLabel: 'ثمن كيلو (125 جم)' },
+  { value: 0.25, label: 'ربع كيلو (250 جم)', shortLabel: 'ربع كيلو (250 جم)' },
+  { value: 0.5, label: 'نص كيلو (500 جم)', shortLabel: 'نص كيلو (500 جم)' },
+  { value: 0.75, label: 'كيلو إلا ربع (750 جم)', shortLabel: 'كيلو إلا ربع (750 جم)' },
   { value: 1, label: '1 كيلو', shortLabel: '1 كيلو' },
   { value: 1.5, label: '1.5 كيلو', shortLabel: '1.5 كيلو' },
   { value: 2, label: '2 كيلو', shortLabel: '2 كيلو' },
 ];
+
+export function formatWeightLabel(value: number): string {
+  switch (value) {
+    case 0.125:
+      return 'ثمن كيلو (125 جم)';
+    case 0.25:
+      return 'ربع كيلو (250 جم)';
+    case 0.5:
+      return 'نص كيلو (500 جم)';
+    case 0.75:
+      return 'كيلو إلا ربع (750 جم)';
+    case 1:
+      return '1 كيلو';
+    default:
+      return `${value} كيلو`;
+  }
+}
 
 export const SIZE_LABELS: Record<keyof SizePrices, string> = {
   small: 'صغير',

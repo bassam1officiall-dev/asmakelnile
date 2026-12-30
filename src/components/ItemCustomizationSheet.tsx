@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChefHat, Minus, Plus, Scale, ShoppingBag, X } from 'lucide-react';
 import {
   calculateWeightPrice,
+  formatWeightLabel,
   getCookingExtraPrice,
   DEFAULT_SAUCE_OPTIONS,
   FRESH_FISH_COOKING_OPTIONS,
@@ -20,23 +21,22 @@ interface ItemCustomizationSheetProps {
 }
 
 function buildWeightOption(value: number) {
-  const known = WEIGHT_OPTIONS.find((opt) => opt.value === value);
-  if (known) return known;
+  const label = formatWeightLabel(value);
   return {
     value,
-    label: `${value} كيلو`,
-    shortLabel: `${value} كيلو`,
+    label,
+    shortLabel: label,
   };
 }
 
 function getWeightOptionsForItem(target: MenuItem | null) {
-  if (!target) return WEIGHT_OPTIONS;
+  if (!target) return WEIGHT_OPTIONS.filter((o) => o.value !== 0.125);
 
   let rawValues: number[];
   if (target.allowedWeights && target.allowedWeights.length > 0) {
     rawValues = target.allowedWeights.filter((v) => typeof v === 'number' && v > 0);
   } else {
-    rawValues = WEIGHT_OPTIONS.map((o) => o.value);
+    rawValues = WEIGHT_OPTIONS.map((o) => o.value).filter((v) => v !== 0.125);
   }
 
   // Respect allowQuarterKg explicitly

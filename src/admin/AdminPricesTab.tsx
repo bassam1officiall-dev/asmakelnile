@@ -20,6 +20,7 @@ import {
   SHELLFISH_COOKING_OPTIONS,
   SIZE_LABELS,
   WEIGHT_OPTIONS,
+  formatWeightLabel,
   type MenuItem,
   type OrderingMechanic,
   type SizePrices,
@@ -30,7 +31,7 @@ import { formatEGP } from '../utils/whatsappFormatter.ts';
 import { EditableListEditor } from './EditableListEditor.tsx';
 import { CookingOptionsEditor } from './CookingOptionsEditor.tsx';
 
-const WEIGHT_PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const WEIGHT_PRESETS = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2];
 const COOKING_PRESETS = Array.from(
   new Set([
     ...FRESH_FISH_COOKING_OPTIONS,
@@ -55,15 +56,14 @@ const SAUCE_PRESETS = [...DEFAULT_SAUCE_OPTIONS, 'زبدة وليمون', 'سا�
 const SIDES_PRESETS = ['أرز صيادية', 'عيش', 'سلطة', 'طحينة', 'شوربة سي فود', 'ملوخية'];
 
 function getWeightLabel(value: number): string {
-  const known = WEIGHT_OPTIONS.find((w) => w.value === value);
-  return known ? known.shortLabel : `${value} كيلو`;
+  return formatWeightLabel(value);
 }
 
 function getEffectiveWeights(item: MenuItem): number[] {
   if (item.allowedWeights && item.allowedWeights.length > 0) {
     return item.allowedWeights;
   }
-  const base = WEIGHT_OPTIONS.map((o) => o.value);
+  const base = WEIGHT_OPTIONS.map((o) => o.value).filter((v) => v !== 0.125);
   if (item.allowQuarterKg === false || (item.categoryId === 'fresh-fish' && !item.allowQuarterKg)) {
     return base.filter((v) => v !== 0.25);
   }
@@ -744,7 +744,7 @@ export function AdminPricesTab({
                                   >
                                     <div className="min-w-0 flex-1">
                                       <span className="block text-[12px] font-bold text-[#0A2239] tabular-nums">
-                                        {getWeightLabel(w)} ({w} كجم)
+                                        {getWeightLabel(w)}
                                       </span>
                                       <span className="block text-[10px] text-[#52657A]">
                                         {customPrice !== undefined && customPrice > 0
