@@ -1,4 +1,4 @@
-import type { MenuCategory, MenuItem } from '../data/menuData';
+import type { MenuCategory, MenuItem } from '../data/menuData.ts';
 
 export type OutOfStockBehavior = 'hide' | 'show_badge';
 

@@ -1,37 +1,38 @@
-// ده قفل بسيط على الصفحة، مش أمان حقيقي — أي حد يفتح DevTools يقدر يتخطاه. الحماية الفعلية هي إن التوكن بتاع GitHub محدود على الريبو ده بس.
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, Lock, LogIn } from 'lucide-react';
-import type { AdminConfig } from '../types/liveMenu';
-import { ADMIN_SESSION_KEY } from '../data/menuRepository';
+import { loginAdmin } from '../data/menuRepository';
 import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { MosaicTrim } from '../components/MosaicTrim';
 
 interface AdminAuthGateProps {
-  config: AdminConfig;
   onAuthenticated: (username: string) => void;
   onGoHome: () => void;
 }
 
-export function AdminAuthGate({
-  config,
-  onAuthenticated,
-  onGoHome,
-}: AdminAuthGateProps) {
+export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    const userOk = username.trim().toLowerCase() === config.username.trim().toLowerCase();
-    const passOk = password.trim() === config.password.trim();
-    if (!userOk || !passOk) {
-      setError('اسم المستخدم أو كلمة المرور غير صحيحة.');
-      return;
+    setLoading(true);
+    try {
+      const res = await loginAdmin(username, password);
+      if (res.authenticated && res.username) {
+        onAuthenticated(res.username);
+      } else {
+        setError('اسم المستخدم أو كلمة المرور غير صحيحة');
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'اسم المستخدم أو كلمة المرور غير صحيحة'
+      );
+    } finally {
+      setLoading(false);
     }
-    localStorage.setItem(ADMIN_SESSION_KEY, config.username.trim());
-    onAuthenticated(config.username.trim());
   };
 
   return (
@@ -81,14 +82,17 @@ export function AdminAuthGate({
                   تسجيل دخول الإدارة
                 </h2>
                 <p className="text-[11.5px] text-[#52657A]">
-                  أدخل اسم المستخدم وكلمة المرور
+                  تحقق آمن من السيرفر — جلسة محفوظة 7 أيام
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-3.5">
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
               <div>
-                <label htmlFor="admin-user" className="block text-[12px] font-bold text-[#0A2239] mb-1">
+                <label
+                  htmlFor="admin-user"
+                  className="block text-[12px] font-bold text-[#0A2239] mb-1"
+                >
                   اسم المستخدم
                 </label>
                 <input
@@ -99,13 +103,15 @@ export function AdminAuthGate({
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin"
                   className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
                 />
               </div>
 
               <div>
-                <label htmlFor="admin-pass" className="block text-[12px] font-bold text-[#0A2239] mb-1">
+                <label
+                  htmlFor="admin-pass"
+                  className="block text-[12px] font-bold text-[#0A2239] mb-1"
+                >
                   كلمة المرور
                 </label>
                 <input
@@ -116,23 +122,26 @@ export function AdminAuthGate({
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
                   className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
                 />
               </div>
 
               {error && (
-                <p role="alert" className="rounded-xl bg-[#D94E1F]/10 border border-[#D94E1F]/30 px-3 py-2 text-[12px] font-bold text-[#A93812]">
+                <p
+                  role="alert"
+                  className="rounded-xl bg-[#D94E1F]/10 border border-[#D94E1F]/30 px-3 py-2 text-[12px] font-bold text-[#A93812]"
+                >
                   {error}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] text-white font-display font-extrabold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
+                disabled={loading}
+                className="w-full min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] disabled:opacity-60 text-white font-display font-extrabold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <LogIn className="w-4.5 h-4.5" />
-                <span>دخول</span>
+                <span>{loading ? 'جاري التحقق...' : 'دخول'}</span>
               </button>
             </form>
           </div>

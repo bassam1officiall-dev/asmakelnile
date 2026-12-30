@@ -53,11 +53,13 @@ interface LiveMenuContextValue {
   liveMenu: MenuFile;
   categories: MenuCategory[];
   items: MenuItem[];
+  historyCount: number;
+  storageMode?: 'netlify-blobs' | 'local-file';
   isPreview: boolean;
   isSyncing: boolean;
   syncError: string | null;
   refreshLiveMenu: () => Promise<void>;
-  applySavedMenu: (next: MenuFile) => void;
+  applySavedMenu: (next: MenuFile, nextHistoryCount?: number) => void;
 }
 
 const LiveMenuContext = createContext<LiveMenuContextValue | null>(null);
@@ -65,6 +67,10 @@ const LiveMenuContext = createContext<LiveMenuContextValue | null>(null);
 export function LiveMenuProvider({ children }: { children: ReactNode }) {
   const [liveMenu, setLiveMenu] = useState<MenuFile>(
     () => readCachedMenu() ?? buildStaticFallback()
+  );
+  const [historyCount, setHistoryCount] = useState<number>(0);
+  const [storageMode, setStorageMode] = useState<'netlify-blobs' | 'local-file' | undefined>(
+    undefined
   );
   const [isPreview, setIsPreview] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -74,14 +80,16 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
     setIsSyncing(true);
     setSyncError(null);
     try {
-      const { menu, isPreview: previewFlag } = await fetchPublicMenu();
-      setLiveMenu(menu);
-      setIsPreview(previewFlag);
+      const result = await fetchPublicMenu();
+      setLiveMenu(result.menu);
+      setHistoryCount(result.historyCount);
+      setStorageMode(result.storageMode);
+      setIsPreview(result.isPreview);
     } catch (err) {
       setSyncError(
         err instanceof Error
           ? err.message
-          : 'تعذر قراءة menu.json — يتم عرض النسخة المحفوظة.'
+          : 'تعذر تحميل المنيو — يتم عرض النسخة المحفوظة.'
       );
     } finally {
       setIsSyncing(false);
@@ -92,8 +100,11 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
     void refreshLiveMenu();
   }, [refreshLiveMenu]);
 
-  const applySavedMenu = useCallback((next: MenuFile) => {
+  const applySavedMenu = useCallback((next: MenuFile, nextHistoryCount?: number) => {
     setLiveMenu(next);
+    if (typeof nextHistoryCount === 'number') {
+      setHistoryCount(nextHistoryCount);
+    }
   }, []);
 
   const categories = useMemo(() => stripItemsFromCategories(liveMenu, false), [liveMenu]);
@@ -104,13 +115,26 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
       liveMenu,
       categories,
       items,
+      historyCount,
+      storageMode,
       isPreview,
       isSyncing,
       syncError,
       refreshLiveMenu,
       applySavedMenu,
     }),
-    [liveMenu, categories, items, isPreview, isSyncing, syncError, refreshLiveMenu, applySavedMenu]
+    [
+      liveMenu,
+      categories,
+      items,
+      historyCount,
+      storageMode,
+      isPreview,
+      isSyncing,
+      syncError,
+      refreshLiveMenu,
+      applySavedMenu,
+    ]
   );
 
   return (
