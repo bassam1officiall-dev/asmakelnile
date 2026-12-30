@@ -267,7 +267,7 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
             إدارة أسماك النيل الحوامدية
           </h1>
           <p className="text-[11px] text-[#CBE0F5] mt-0.5 tabular-nums">
-            إصدار #{draft.version} • {storageMode === 'netlify-blobs' ? 'Netlify Blobs' : 'تخزين محلي'} • آخر حفظ: {draft.updatedBy} (
+            إصدار #{draft.version} • {storageMode === 'vercel-blob' ? 'Vercel Blob' : 'تخزين محلي'} • آخر حفظ: {draft.updatedBy} (
             {new Date(draft.updatedAt).toLocaleString('ar-EG', {
               hour: '2-digit',
               minute: '2-digit',

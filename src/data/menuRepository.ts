@@ -6,7 +6,7 @@ export const MENU_PREVIEW_KEY = 'asmak-elnile-menu-preview-draft-v1';
 export interface MenuApiResponse {
   menu: MenuFile;
   historyCount: number;
-  storageMode?: 'netlify-blobs' | 'local-file';
+  storageMode?: 'vercel-blob' | 'local-file';
 }
 
 export interface AuthStatusResponse {
@@ -112,7 +112,7 @@ export async function logoutAdmin(): Promise<void> {
 export async function fetchPublicMenu(): Promise<{
   menu: MenuFile;
   historyCount: number;
-  storageMode?: 'netlify-blobs' | 'local-file';
+  storageMode?: 'vercel-blob' | 'local-file';
   isPreview: boolean;
 }> {
   const isPreviewMode =

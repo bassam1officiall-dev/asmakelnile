@@ -54,7 +54,7 @@ interface LiveMenuContextValue {
   categories: MenuCategory[];
   items: MenuItem[];
   historyCount: number;
-  storageMode?: 'netlify-blobs' | 'local-file';
+  storageMode?: 'vercel-blob' | 'local-file';
   isPreview: boolean;
   isSyncing: boolean;
   syncError: string | null;
@@ -69,7 +69,7 @@ export function LiveMenuProvider({ children }: { children: ReactNode }) {
     () => readCachedMenu() ?? buildStaticFallback()
   );
   const [historyCount, setHistoryCount] = useState<number>(0);
-  const [storageMode, setStorageMode] = useState<'netlify-blobs' | 'local-file' | undefined>(
+  const [storageMode, setStorageMode] = useState<'vercel-blob' | 'local-file' | undefined>(
     undefined
   );
   const [isPreview, setIsPreview] = useState<boolean>(false);
