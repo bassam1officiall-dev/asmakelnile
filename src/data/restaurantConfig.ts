@@ -7,7 +7,7 @@ export interface PhoneContact {
 }
 
 export const RESTAURANT_CONFIG = {
-  brandName: 'أسماك النيل — الحوامدية',
+  brandName: 'أسماك النيل الحوامدية',
   shortName: 'أسماك النيل',
   badge: 'بتاع الغلابة • هيخلي السي فود ببلاش',
   tagline: 'لو كان البحر بيتكلم كانت الحكاوي هتبقا علينا',

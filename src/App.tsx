@@ -50,7 +50,7 @@ export function App() {
 }
 
 function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
-  const { liveMenu, categories, items } = useLiveMenu();
+  const { liveMenu, categories, items, isPreview } = useLiveMenu();
   const [activeCategoryId, setActiveCategoryId] = useState<string>(
     categories[0]?.id ?? 'offers'
   );
@@ -155,6 +155,21 @@ function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
           hasCartItems ? 'pb-24' : 'pb-0'
         }`}
       >
+        {isPreview && (
+          <div className="bg-[#0066B2] text-white px-4 py-2 text-[12px] font-display font-bold flex items-center justify-between gap-2">
+            <span>وضع المعاينة — البيانات غير منشورة بعد</span>
+            <button
+              type="button"
+              onClick={() => {
+                window.location.href = '/';
+              }}
+              className="rounded-lg bg-white/20 px-2.5 py-1 text-[11px] cursor-pointer"
+            >
+              إنهاء المعاينة
+            </button>
+          </div>
+        )}
+
         <HeaderHero
           onOpenCallModal={() => setIsCallModalOpen(true)}
           isStoreOpen={liveMenu.settings.isStoreOpen}

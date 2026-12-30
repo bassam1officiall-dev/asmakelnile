@@ -1,9 +1,9 @@
-import { Crown, Eye, EyeOff, Megaphone, PhoneCall, Store } from 'lucide-react';
-import type { LiveMenuSettings } from '../types/liveMenu';
+import { Clock, Crown, Eye, EyeOff, MapPin, Megaphone, PhoneCall, Store } from 'lucide-react';
+import type { MenuFileSettings } from '../types/liveMenu';
 
 interface AdminSettingsTabProps {
-  settings: LiveMenuSettings;
-  onChange: (patch: Partial<LiveMenuSettings>) => void;
+  settings: MenuFileSettings;
+  onChange: (patch: Partial<MenuFileSettings>) => void;
 }
 
 export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) {
@@ -28,9 +28,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
             type="button"
             onClick={() => onChange({ isStoreOpen: !settings.isStoreOpen })}
             className={`min-h-[36px] rounded-full px-3.5 text-[12px] font-display font-extrabold transition cursor-pointer ${
-              settings.isStoreOpen
-                ? 'bg-emerald-600 text-white'
-                : 'bg-[#D94E1F] text-white'
+              settings.isStoreOpen ? 'bg-emerald-600 text-white' : 'bg-[#D94E1F] text-white'
             }`}
           >
             {settings.isStoreOpen ? 'مفتوح الآن' : 'مغلق يدوياً'}
@@ -47,6 +45,46 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
             onChange={(e) => onChange({ closedNotice: e.target.value })}
             className="w-full rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none p-2.5 text-[13px] resize-none"
           />
+        </div>
+      </div>
+
+      {/* Operating Hours */}
+      <div className="rounded-2xl bg-white border border-[#E6EEF5] p-4 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <Clock className="w-4.5 h-4.5 text-[#0066B2]" />
+          <h2 className="font-display text-[15px] font-black text-[#0A2239]">
+            مواعيد العمل
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[11.5px] font-bold text-[#52657A] mb-1">
+              يفتح الساعة
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={settings.hours.open}
+              onChange={(e) =>
+                onChange({ hours: { ...settings.hours, open: e.target.value } })
+              }
+              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-center font-display font-bold tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block text-[11.5px] font-bold text-[#52657A] mb-1">
+              يقفل الساعة
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={settings.hours.close}
+              onChange={(e) =>
+                onChange({ hours: { ...settings.hours, close: e.target.value } })
+              }
+              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-center font-display font-bold tabular-nums"
+            />
+          </div>
         </div>
       </div>
 
@@ -102,7 +140,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
                 },
               })
             }
-            className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-display font-extrabold transition cursor-pointer ${
+            className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-display font-extrabold cursor-pointer ${
               settings.announcementBanner.enabled
                 ? 'bg-[#D94E1F] text-white'
                 : 'bg-[#E6EEF5] text-[#52657A]'
@@ -111,7 +149,6 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
             {settings.announcementBanner.enabled ? 'مفعّل' : 'مخفي'}
           </button>
         </div>
-
         <input
           type="text"
           value={settings.announcementBanner.text}
@@ -123,8 +160,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
               },
             })
           }
-          placeholder="مثال: وصول جمبري جامبو طازج اليوم!"
-          className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[13px]"
+          className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13px]"
         />
       </div>
 
@@ -147,7 +183,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
                 },
               })
             }
-            className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-display font-extrabold transition cursor-pointer ${
+            className={`min-h-[34px] rounded-full px-3 text-[11.5px] font-display font-extrabold cursor-pointer ${
               settings.bridalTraysBanner.enabled
                 ? 'bg-[#0A2239] text-[#F5B700]'
                 : 'bg-[#E6EEF5] text-[#52657A]'
@@ -156,10 +192,9 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
             {settings.bridalTraysBanner.enabled ? 'ظاهر' : 'مخفي'}
           </button>
         </div>
-
         <div>
           <label className="block text-[12px] font-bold text-[#52657A] mb-1">
-            يبدأ من (جنيه مصري)
+            يبدأ من (ج.م)
           </label>
           <input
             type="number"
@@ -174,28 +209,42 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
                 },
               })
             }
-            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[14px] font-display font-black text-right tabular-nums"
+            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[14px] font-display font-black text-right tabular-nums"
           />
         </div>
+        <textarea
+          rows={2}
+          value={settings.bridalTraysBanner.text}
+          onChange={(e) =>
+            onChange({
+              bridalTraysBanner: {
+                ...settings.bridalTraysBanner,
+                text: e.target.value,
+              },
+            })
+          }
+          className="w-full rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] p-2.5 text-[13px] resize-none"
+        />
+      </div>
 
-        <div>
-          <label className="block text-[12px] font-bold text-[#52657A] mb-1">
-            وصف البانر
-          </label>
-          <textarea
-            rows={2}
-            value={settings.bridalTraysBanner.text}
-            onChange={(e) =>
-              onChange({
-                bridalTraysBanner: {
-                  ...settings.bridalTraysBanner,
-                  text: e.target.value,
-                },
-              })
-            }
-            className="w-full rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none p-2.5 text-[13px] resize-none"
-          />
+      {/* Address */}
+      <div className="rounded-2xl bg-white border border-[#E6EEF5] p-4 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <MapPin className="w-4.5 h-4.5 text-[#0066B2]" />
+          <h2 className="font-display text-[15px] font-black text-[#0A2239]">
+            العنوان
+          </h2>
         </div>
+        <textarea
+          rows={2}
+          value={settings.addressLines.join('\n')}
+          onChange={(e) =>
+            onChange({
+              addressLines: e.target.value.split('\n').filter((line) => line.trim().length > 0),
+            })
+          }
+          className="w-full rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] p-2.5 text-[13px] resize-none"
+        />
       </div>
 
       {/* WhatsApp & Phones */}
@@ -216,7 +265,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
             dir="ltr"
             value={settings.primaryWhatsapp}
             onChange={(e) => onChange({ primaryWhatsapp: e.target.value.trim() })}
-            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[13.5px] font-display font-bold text-right tabular-nums"
+            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13.5px] font-display font-bold text-right tabular-nums"
           />
         </div>
 
@@ -231,7 +280,7 @@ export function AdminSettingsTab({ settings, onChange }: AdminSettingsTabProps) 
                 dir="ltr"
                 value={phone}
                 onChange={(e) => handlePhoneChange(idx, e.target.value)}
-                className="w-full min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-2.5 text-[13px] font-display font-bold text-right tabular-nums"
+                className="w-full min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[13px] font-display font-bold text-right tabular-nums"
               />
             </div>
           ))}

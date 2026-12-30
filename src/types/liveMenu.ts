@@ -1,16 +1,14 @@
-import {
-  MENU_CATEGORIES,
-  MENU_ITEMS,
-  type MenuCategory,
-  type MenuItem,
-} from '../data/menuData';
-import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
+import type { MenuCategory, MenuItem } from '../data/menuData';
 
 export type OutOfStockBehavior = 'hide' | 'show_badge';
 
-export interface LiveMenuSettings {
+export interface MenuFileSettings {
   isStoreOpen: boolean;
   closedNotice: string;
+  hours: {
+    open: string;
+    close: string;
+  };
   announcementBanner: {
     enabled: boolean;
     text: string;
@@ -23,56 +21,44 @@ export interface LiveMenuSettings {
   outOfStockBehavior: OutOfStockBehavior;
   primaryWhatsapp: string;
   phoneNumbers: string[];
+  addressLines: string[];
 }
 
 export interface LiveMenuCategory extends MenuCategory {
+  hidden?: boolean;
   items: MenuItem[];
 }
 
-export interface LiveMenuDocument {
+export interface MenuFile {
   version: number;
   updatedAt: string;
   updatedBy: string;
-  settings: LiveMenuSettings;
+  settings: MenuFileSettings;
   categories: LiveMenuCategory[];
 }
 
-export function buildDefaultLiveMenuDocument(): LiveMenuDocument {
-  const categories: LiveMenuCategory[] = MENU_CATEGORIES.map((cat) => ({
-    ...cat,
-    items: MENU_ITEMS.filter((item) => item.categoryId === cat.id).map((item) => ({
-      ...item,
-    })),
-  }));
-
-  return {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'default-seed',
-    settings: {
-      isStoreOpen: true,
-      closedNotice: 'المطعم مغلق حالياً للراحة اليومية — نفتح يومياً من 11:00 ص حتى 3:00 ص.',
-      announcementBanner: {
-        enabled: false,
-        text: 'وصول أسماك طازجة يومياً من السويس — اطلب الآن عبر واتساب!',
-      },
-      bridalTraysBanner: {
-        enabled: true,
-        startingPrice: 1000,
-        text: RESTAURANT_CONFIG.bridalTrays.subtitle,
-      },
-      outOfStockBehavior: 'show_badge',
-      primaryWhatsapp: RESTAURANT_CONFIG.whatsappNumber,
-      phoneNumbers: RESTAURANT_CONFIG.phones.map((p) => p.number),
-    },
-    categories,
-  };
+export interface AdminConfig {
+  username: string;
+  passwordHash: string;
+  repoOwner: string;
+  repoName: string;
+  branch: string;
+  menuPath: string;
 }
 
-export function flattenLiveMenuItems(doc: LiveMenuDocument): MenuItem[] {
+// Convenience aliases for existing imports
+export type LiveMenuSettings = MenuFileSettings;
+export type LiveMenuDocument = MenuFile;
+
+export function flattenLiveMenuItems(doc: MenuFile): MenuItem[] {
   return doc.categories.flatMap((cat) => cat.items);
 }
 
-export function stripItemsFromCategories(doc: LiveMenuDocument): MenuCategory[] {
-  return doc.categories.map(({ items: _items, ...cat }) => cat);
+export function stripItemsFromCategories(
+  doc: MenuFile,
+  includeHidden = false
+): MenuCategory[] {
+  return doc.categories
+    .filter((cat) => includeHidden || !cat.hidden)
+    .map(({ items: _items, hidden: _hidden, ...cat }) => cat);
 }

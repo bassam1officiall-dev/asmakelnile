@@ -1,17 +1,29 @@
 import { useState, type FormEvent } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { ArrowRight, Database, Lock, LogIn, ShieldCheck } from 'lucide-react';
-import { auth, isFirebaseConfigured } from '../lib/firebase';
+import { ArrowRight, Lock, LogIn, ShieldAlert } from 'lucide-react';
+import type { AdminConfig } from '../types/liveMenu';
+import { ADMIN_SESSION_KEY, sha256Hex } from '../data/menuRepository';
 import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { MosaicTrim } from '../components/MosaicTrim';
 
 interface AdminAuthGateProps {
-  onAuthenticated: (email: string) => void;
+  config: AdminConfig;
+  onAuthenticated: (username: string) => void;
   onGoHome: () => void;
 }
 
-export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps) {
-  const [email, setEmail] = useState('');
+/**
+ * NOTE ON SECURITY:
+ * Client-side SHA-256 password verification is NOT real security against someone
+ * using browser DevTools. The actual security boundary protecting the live menu is
+ * the Fine-grained GitHub Personal Access Token (scoped to this repo's Contents only),
+ * which is stored solely in the admin's localStorage and never committed to git.
+ */
+export function AdminAuthGate({
+  config,
+  onAuthenticated,
+  onGoHome,
+}: AdminAuthGateProps) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,16 +31,19 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!isFirebaseConfigured || !auth) {
-      onAuthenticated('admin-local@asmakelnile.local');
-      return;
-    }
     setLoading(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      onAuthenticated(cred.user.email ?? email.trim());
+      const enteredHash = await sha256Hex(password);
+      const userMatches = username.trim() === config.username;
+      const hashMatches = enteredHash.toLowerCase() === config.passwordHash.toLowerCase();
+      if (!userMatches || !hashMatches) {
+        setError('اسم المستخدم أو كلمة المرور غير صحيحة.');
+        return;
+      }
+      localStorage.setItem(ADMIN_SESSION_KEY, config.username);
+      onAuthenticated(config.username);
     } catch {
-      setError('بيانات الدخول غير صحيحة — تأكد من البريد الإلكتروني وكلمة المرور.');
+      setError('حدث خطأ أثناء التحقق — تأكد من فتح الموقع عبر HTTPS أو localhost.');
     } finally {
       setLoading(false);
     }
@@ -47,9 +62,8 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
               <ArrowRight className="w-3.5 h-3.5" />
               <span>الرجوع للمنيو</span>
             </button>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B700]/20 border border-[#F5B700]/45 px-2.5 py-1 text-[11px] font-display font-bold text-[#F5B700]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>لوحة الإدارة</span>
+            <span className="rounded-full bg-[#F5B700]/20 border border-[#F5B700]/45 px-2.5 py-1 text-[11px] font-display font-bold text-[#F5B700]">
+              لوحة الإدارة
             </span>
           </div>
 
@@ -64,14 +78,14 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
                 {RESTAURANT_CONFIG.brandName}
               </h1>
               <p className="text-[12px] text-[#CBE0F5] mt-0.5">
-                إدارة الأسعار اليومية وتوفر الأصناف
+                إدارة المنيو والنشر المباشر عبر GitHub
               </p>
             </div>
           </div>
         </header>
         <MosaicTrim />
 
-        <main className="flex-1 p-4 flex flex-col justify-center">
+        <main className="flex-1 p-4 flex flex-col justify-center space-y-3.5">
           <div className="rounded-2xl bg-white border border-[#E6EEF5] p-5 shadow-xs">
             <div className="flex items-center gap-2 mb-4">
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF4FC] text-[#0066B2]">
@@ -82,82 +96,68 @@ export function AdminAuthGate({ onAuthenticated, onGoHome }: AdminAuthGateProps)
                   تسجيل دخول الإدارة
                 </h2>
                 <p className="text-[11.5px] text-[#52657A]">
-                  {isFirebaseConfigured
-                    ? 'متصل بقاعدة بيانات Firebase Firestore'
-                    : 'وضع التجربة المحلية (بدون إعداد Firebase بعد)'}
+                  التحقق يتم محلياً باستخدام SHA-256 Hash
                 </p>
               </div>
             </div>
 
-            {isFirebaseConfigured ? (
-              <form onSubmit={handleSubmit} className="space-y-3.5">
-                <div>
-                  <label htmlFor="admin-email" className="block text-[12px] font-bold text-[#0A2239] mb-1">
-                    البريد الإلكتروني
-                  </label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    dir="ltr"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@asmakelnile.com"
-                    className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="admin-pass" className="block text-[12px] font-bold text-[#0A2239] mb-1">
-                    كلمة المرور
-                  </label>
-                  <input
-                    id="admin-pass"
-                    type="password"
-                    dir="ltr"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
-                  />
-                </div>
-
-                {error && (
-                  <p role="alert" className="rounded-xl bg-[#D94E1F]/10 border border-[#D94E1F]/30 px-3 py-2 text-[12px] font-bold text-[#A93812]">
-                    {error}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] disabled:opacity-60 text-white font-display font-extrabold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <LogIn className="w-4.5 h-4.5" />
-                  <span>{loading ? 'جاري التحقق...' : 'دخول إلى لوحة الإدارة'}</span>
-                </button>
-              </form>
-            ) : (
-              <div className="space-y-3">
-                <div className="rounded-xl bg-[#FFF8E1] border border-[#F5B700]/45 p-3 text-[12px] text-[#6B4E00] leading-relaxed">
-                  <div className="flex items-center gap-1.5 font-display font-bold mb-1">
-                    <Database className="w-4 h-4 shrink-0" />
-                    <span>وضع التجربة المحلية (Demo Mode)</span>
-                  </div>
-                  لم يتم إضافة مفاتيح Firebase في ملف <code>.env</code> بعد. يمكنك تجربة لوحة الإدارة بالكامل الآن وحفظ التغييرات محلياً وتظهر فوراً على المنيو.
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onAuthenticated('demo-owner@local')}
-                  className="w-full min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] text-white font-display font-extrabold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
-                >
-                  <LogIn className="w-4.5 h-4.5" />
-                  <span>دخول سريع (تجربة محلية)</span>
-                </button>
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
+              <div>
+                <label htmlFor="admin-user" className="block text-[12px] font-bold text-[#0A2239] mb-1">
+                  اسم المستخدم
+                </label>
+                <input
+                  id="admin-user"
+                  type="text"
+                  dir="ltr"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="admin"
+                  className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
+                />
               </div>
-            )}
+
+              <div>
+                <label htmlFor="admin-pass" className="block text-[12px] font-bold text-[#0A2239] mb-1">
+                  كلمة المرور
+                </label>
+                <input
+                  id="admin-pass"
+                  type="password"
+                  dir="ltr"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full min-h-[44px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] focus:ring-2 focus:ring-[#0066B2]/15 outline-none px-3 text-[13.5px] text-right"
+                />
+              </div>
+
+              {error && (
+                <p role="alert" className="rounded-xl bg-[#D94E1F]/10 border border-[#D94E1F]/30 px-3 py-2 text-[12px] font-bold text-[#A93812]">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full min-h-[48px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] disabled:opacity-60 text-white font-display font-extrabold text-[14px] flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <LogIn className="w-4.5 h-4.5" />
+                <span>{loading ? 'جاري التحقق...' : 'دخول'}</span>
+              </button>
+            </form>
+          </div>
+
+          <div className="rounded-xl bg-[#FFF8E1] border border-[#F5B700]/45 p-3 text-[11.5px] text-[#6B4E00] leading-relaxed flex gap-2">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+            <p>
+              <strong>تنبيه أمني صريح:</strong> أي فحص باسورد على المتصفح وحده ليس أماناً حقيقياً ويمكن تجاوزه من DevTools. الحماية الفعلية هي <strong>GitHub Fine-grained Token</strong> محدود على هذا الريبو فقط ومحفوظ في جهازك فقط.
+            </p>
           </div>
         </main>
       </div>

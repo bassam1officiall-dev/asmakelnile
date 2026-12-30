@@ -1,74 +1,171 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Database,
+  ExternalLink,
+  Eye,
   LayoutGrid,
   LogOut,
   Save,
   Settings,
   Tag,
 } from 'lucide-react';
-import { auth, isFirebaseConfigured } from '../lib/firebase';
-import { useLiveMenu } from '../context/LiveMenuContext';
-import { menuRepository } from '../services/menuRepository';
-import type { LiveMenuDocument, LiveMenuSettings } from '../types/liveMenu';
+import {
+  ADMIN_SESSION_KEY,
+  clearGitHubToken,
+  fetchAdminConfig,
+  fetchMenuFromGitHub,
+  MenuConflictError,
+  publishMenuToGitHub,
+  readStoredGitHubToken,
+  savePreviewDraft,
+} from '../data/menuRepository';
+import type {
+  AdminConfig,
+  LiveMenuCategory,
+  MenuFile,
+  MenuFileSettings,
+} from '../types/liveMenu';
 import type { MenuItem } from '../data/menuData';
 import { MosaicTrim } from '../components/MosaicTrim';
 import { AdminAuthGate } from './AdminAuthGate';
+import { AdminTokenGate } from './AdminTokenGate';
 import { AdminPricesTab } from './AdminPricesTab';
 import { AdminSettingsTab } from './AdminSettingsTab';
 import { AdminManageTab } from './AdminManageTab';
 
-type AdminTab = 'prices' | 'settings' | 'manage';
+type AdminTab = 'items' | 'categories' | 'settings';
 
 interface AdminPanelProps {
   onGoHome: () => void;
 }
 
 export function AdminPanel({ onGoHome }: AdminPanelProps) {
-  const { liveMenu, applySavedMenu, sourceMode } = useLiveMenu();
-  const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState<boolean>(!isFirebaseConfigured);
+  const [config, setConfig] = useState<AdminConfig | null>(null);
+  const [configError, setConfigError] = useState<string>('');
 
-  const [draft, setDraft] = useState<LiveMenuDocument>(liveMenu);
-  const [activeTab, setActiveTab] = useState<AdminTab>('prices');
+  const [adminUser, setAdminUser] = useState<string | null>(() =>
+    localStorage.getItem(ADMIN_SESSION_KEY)
+  );
+  const [githubToken, setGithubToken] = useState<string | null>(() =>
+    readStoredGitHubToken()
+  );
+
+  const [draft, setDraft] = useState<MenuFile | null>(null);
+  const [remoteSha, setRemoteSha] = useState<string>('');
+  const [loadingRemote, setLoadingRemote] = useState<boolean>(false);
+  const [remoteError, setRemoteError] = useState<string>('');
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('items');
   const [dirtyCount, setDirtyCount] = useState<number>(0);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [toast, setToast] = useState<string>('');
-
-  // Keep draft synced with initial liveMenu load when clean
-  useEffect(() => {
-    if (dirtyCount === 0) {
-      setDraft(liveMenu);
-    }
-  }, [liveMenu, dirtyCount]);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'warn'; text: string; url?: string } | null>(
+    null
+  );
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) return;
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setAdminEmail(user?.email ?? null);
-      setAuthChecked(true);
-    });
-    return () => unsub();
+    void fetchAdminConfig()
+      .then(setConfig)
+      .catch((err: unknown) => {
+        setConfigError(err instanceof Error ? err.message : 'تعذر تحميل إعدادات الإدارة');
+      });
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(''), 3200);
+  useEffect(() => {
+    if (!config || !adminUser || !githubToken) return;
+    setLoadingRemote(true);
+    setRemoteError('');
+    void fetchMenuFromGitHub(githubToken, config)
+      .then(({ menu, sha }) => {
+        setDraft(menu);
+        setRemoteSha(sha);
+        setDirtyCount(0);
+      })
+      .catch((err: unknown) => {
+        setRemoteError(
+          err instanceof Error ? err.message : 'تعذر جلب public/menu.json من GitHub'
+        );
+      })
+      .finally(() => setLoadingRemote(false));
+  }, [config, adminUser, githubToken]);
+
+  const handleLogout = () => {
+    clearGitHubToken();
+    setGithubToken(null);
+    setAdminUser(null);
+    setDraft(null);
+    setRemoteSha('');
   };
 
-  if (!authChecked) {
+  if (configError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFBFD] font-display font-bold text-[#0A2239]">
-        جاري التحقق من الجلسة...
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#FAFBFD] text-center">
+        <div className="rounded-2xl bg-white border border-[#D94E1F]/30 p-6 max-w-sm space-y-2">
+          <AlertTriangle className="w-8 h-8 text-[#D94E1F] mx-auto" />
+          <p className="font-display font-bold text-[#0A2239]">{configError}</p>
+        </div>
       </div>
     );
   }
 
-  if (!adminEmail) {
-    return <AdminAuthGate onAuthenticated={setAdminEmail} onGoHome={onGoHome} />;
+  if (!config) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFBFD] font-display font-bold text-[#0A2239]">
+        جاري التحميل...
+      </div>
+    );
+  }
+
+  if (!adminUser) {
+    return (
+      <AdminAuthGate
+        config={config}
+        onAuthenticated={setAdminUser}
+        onGoHome={onGoHome}
+      />
+    );
+  }
+
+  if (!githubToken) {
+    return (
+      <AdminTokenGate
+        config={config}
+        onTokenVerified={setGithubToken}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  if (loadingRemote || !draft) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[#FAFBFD] text-center space-y-3">
+        <p className="font-display font-extrabold text-[#0A2239]">
+          {remoteError ? remoteError : 'جاري تحميل أحدث نسخة من public/menu.json على GitHub...'}
+        </p>
+        {remoteError && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                clearGitHubToken();
+                setGithubToken(null);
+              }}
+              className="rounded-xl bg-[#0066B2] text-white px-4 py-2 font-display font-bold text-[13px] cursor-pointer"
+            >
+              إعادة إدخال التوكن
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl bg-[#E6EEF5] text-[#0A2239] px-4 py-2 font-display font-bold text-[13px] cursor-pointer"
+            >
+              تسجيل خروج
+            </button>
+          </div>
+        )}
+      </div>
+    );
   }
 
   const handleUpdateItem = (
@@ -76,137 +173,207 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
     itemId: string,
     patch: Partial<MenuItem>
   ) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId
-          ? cat
-          : {
-              ...cat,
-              items: cat.items.map((item) =>
-                item.id !== itemId ? item : { ...item, ...patch }
-              ),
-            }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId
+                ? cat
+                : {
+                    ...cat,
+                    items: cat.items.map((item) =>
+                      item.id !== itemId ? item : { ...item, ...patch }
+                    ),
+                  }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
   };
 
-  const handleUpdateSettings = (patch: Partial<LiveMenuSettings>) => {
-    setDraft((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, ...patch },
-    }));
+  const handleDeleteItem = (categoryId: string, itemId: string) => {
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId
+                ? cat
+                : { ...cat, items: cat.items.filter((i) => i.id !== itemId) }
+            ),
+          }
+    );
+    setDirtyCount((c) => c + 1);
+  };
+
+  const handleMoveItem = (categoryId: string, fromIndex: number, toIndex: number) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        categories: prev.categories.map((cat) => {
+          if (cat.id !== categoryId) return cat;
+          const items = [...cat.items];
+          const [moved] = items.splice(fromIndex, 1);
+          items.splice(toIndex, 0, moved);
+          return { ...cat, items };
+        }),
+      };
+    });
     setDirtyCount((c) => c + 1);
   };
 
   const handleAddItem = (categoryId: string, newItem: MenuItem) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId ? cat : { ...cat, items: [newItem, ...cat.items] }
-      ),
-    }));
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId ? cat : { ...cat, items: [newItem, ...cat.items] }
+            ),
+          }
+    );
     setDirtyCount((c) => c + 1);
-    showToast(`تمت إضافة "${newItem.name}" — اضغط حفظ للنشر.`);
+    setNotice({ type: 'ok', text: `تمت إضافة "${newItem.name}" — اضغط حفظ ونشر لتفعيله.` });
   };
 
-  const handleDeleteItem = (categoryId: string, itemId: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      categories: prev.categories.map((cat) =>
-        cat.id !== categoryId
-          ? cat
-          : { ...cat, items: cat.items.filter((i) => i.id !== itemId) }
-      ),
-    }));
+  const handleAddCategory = (newCat: LiveMenuCategory) => {
+    setDraft((prev) =>
+      !prev ? prev : { ...prev, categories: [...prev.categories, newCat] }
+    );
     setDirtyCount((c) => c + 1);
-    showToast('تم حذف الصنف — اضغط حفظ للنشر.');
   };
 
-  const handleSave = async () => {
-    setIsSaving(true);
+  const handleUpdateCategory = (
+    categoryId: string,
+    patch: Partial<LiveMenuCategory>
+  ) => {
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.map((cat) =>
+              cat.id !== categoryId ? cat : { ...cat, ...patch }
+            ),
+          }
+    );
+    setDirtyCount((c) => c + 1);
+  };
+
+  const handleMoveCategory = (fromIndex: number, toIndex: number) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const cats = [...prev.categories];
+      const [moved] = cats.splice(fromIndex, 1);
+      cats.splice(toIndex, 0, moved);
+      return { ...prev, categories: cats };
+    });
+    setDirtyCount((c) => c + 1);
+  };
+
+  const handleDeleteCategory = (categoryId: string) => {
+    setDraft((prev) =>
+      !prev
+        ? prev
+        : {
+            ...prev,
+            categories: prev.categories.filter((c) => c.id !== categoryId),
+          }
+    );
+    setDirtyCount((c) => c + 1);
+  };
+
+  const handleUpdateSettings = (patch: Partial<MenuFileSettings>) => {
+    setDraft((prev) =>
+      !prev ? prev : { ...prev, settings: { ...prev.settings, ...patch } }
+    );
+    setDirtyCount((c) => c + 1);
+  };
+
+  const handlePreview = () => {
+    savePreviewDraft(draft);
+    window.open('/?preview=1', '_blank', 'noopener,noreferrer');
+  };
+
+  const handlePublish = async () => {
+    setIsPublishing(true);
+    setNotice(null);
     try {
-      const saved = await menuRepository.saveLiveMenu(draft, adminEmail);
-      setDraft(saved);
-      applySavedMenu(saved);
+      const result = await publishMenuToGitHub({
+        menu: draft,
+        expectedSha: remoteSha,
+        token: githubToken,
+        config,
+        updatedBy: adminUser,
+      });
+      setDraft(result.menu);
+      setRemoteSha(result.sha);
       setDirtyCount(0);
-      showToast(`تم حفظ ونشر المنيو بنجاح (إصدار #${saved.version})`);
+      setNotice({
+        type: 'ok',
+        text: `تم النشر على GitHub (إصدار #${result.menu.version}) — سيظهر للعملاء خلال دقيقة تقريباً بعد بناء Vercel.`,
+        url: result.commitUrl,
+      });
     } catch (err) {
-      showToast(
-        err instanceof Error ? `خطأ في الحفظ: ${err.message}` : 'تعذر حفظ المنيو.'
-      );
+      if (err instanceof MenuConflictError) {
+        setDraft(err.latestMenu);
+        setRemoteSha(err.latestSha);
+        setDirtyCount(0);
+        setNotice({ type: 'warn', text: err.message });
+      } else {
+        setNotice({
+          type: 'warn',
+          text: err instanceof Error ? err.message : 'فشل النشر على GitHub.',
+        });
+      }
     } finally {
-      setIsSaving(false);
+      setIsPublishing(false);
     }
-  };
-
-  const handleResetAll = async () => {
-    setIsSaving(true);
-    try {
-      const resetDoc = await menuRepository.resetToDefault(adminEmail);
-      setDraft(resetDoc);
-      applySavedMenu(resetDoc);
-      setDirtyCount(0);
-      showToast(`تمت استعادة ونشر المنيو الافتراضي (#${resetDoc.version})`);
-    } catch (err) {
-      showToast(
-        err instanceof Error ? `خطأ في الاستعادة: ${err.message}` : 'تعذر الاستعادة.'
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    if (isFirebaseConfigured && auth) {
-      await signOut(auth);
-    }
-    setAdminEmail(null);
   };
 
   return (
     <div className="min-h-screen flex justify-center bg-[#F1F5F9]">
-      <div className="w-full max-w-[480px] min-h-screen bg-[#FAFBFD] flex flex-col md:shadow-[0_0_40px_rgba(10,34,57,0.08)] md:border-x md:border-[#E6EEF5] pb-24">
-        {/* Admin Header */}
+      <div className="w-full max-w-[480px] min-h-screen bg-[#FAFBFD] flex flex-col md:shadow-[0_0_40px_rgba(10,34,57,0.08)] md:border-x md:border-[#E6EEF5] pb-28">
+        {/* Header */}
         <header className="bg-[#0A2239] text-white px-4 pt-3.5 pb-3">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <button
-              type="button"
-              onClick={onGoHome}
-              className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1.5 text-[11.5px] font-display font-bold cursor-pointer"
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1.5 text-[11.5px] font-display font-bold"
             >
               <ArrowRight className="w-3.5 h-3.5" />
-              <span>عرض المنيو</span>
-            </button>
+              <span>شوف الموقع</span>
+            </a>
 
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F5B700]/20 border border-[#F5B700]/40 px-2.5 py-1 text-[10.5px] font-display font-bold text-[#F5B700]">
-                <Database className="w-3 h-3" />
-                {sourceMode === 'firebase' ? 'Firestore مباشر' : 'وضع محلي'}
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                aria-label="تسجيل خروج"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 hover:bg-[#D94E1F] text-white transition cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-[#D94E1F] px-3 py-1.5 text-[11.5px] font-display font-bold transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>تسجيل خروج</span>
+            </button>
           </div>
 
           <h1 className="font-display text-[17.5px] font-black leading-tight">
-            لوحة إدارة أسماك النيل
+            إدارة أسماك النيل الحوامدية
           </h1>
           <p className="text-[11px] text-[#CBE0F5] mt-0.5 tabular-nums">
-            إصدار #{draft.version} • آخر تحديث:{' '}
+            إصدار #{draft.version} • آخر حفظ: {draft.updatedBy} (
             {new Date(draft.updatedAt).toLocaleString('ar-EG', {
               hour: '2-digit',
               minute: '2-digit',
               day: 'numeric',
               month: 'short',
             })}
+            )
           </p>
         </header>
         <MosaicTrim />
@@ -216,15 +383,27 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
           <div className="grid grid-cols-3 gap-1.5 bg-[#EFF4F9] p-1 rounded-xl">
             <button
               type="button"
-              onClick={() => setActiveTab('prices')}
+              onClick={() => setActiveTab('items')}
               className={`min-h-[38px] rounded-lg font-display text-[12px] font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
-                activeTab === 'prices'
+                activeTab === 'items'
                   ? 'bg-white text-[#0066B2] shadow-xs'
                   : 'text-[#52657A]'
               }`}
             >
               <Tag className="w-3.5 h-3.5" />
-              <span>الأسعار</span>
+              <span>الأصناف</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('categories')}
+              className={`min-h-[38px] rounded-lg font-display text-[12px] font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                activeTab === 'categories'
+                  ? 'bg-white text-[#0066B2] shadow-xs'
+                  : 'text-[#52657A]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>الأقسام</span>
             </button>
             <button
               type="button"
@@ -238,35 +417,58 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
               <Settings className="w-3.5 h-3.5" />
               <span>الإعدادات</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('manage')}
-              className={`min-h-[38px] rounded-lg font-display text-[12px] font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
-                activeTab === 'manage'
-                  ? 'bg-white text-[#0066B2] shadow-xs'
-                  : 'text-[#52657A]'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>الأصناف</span>
-            </button>
           </div>
         </div>
 
-        {/* Toast */}
-        {toast && (
-          <div className="mx-3.5 mt-3 rounded-xl bg-emerald-600 text-white px-3.5 py-2.5 text-[12.5px] font-display font-bold flex items-center gap-2 shadow-sm">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{toast}</span>
+        {/* Status Banner */}
+        {notice && (
+          <div
+            className={`mx-3.5 mt-3 rounded-xl px-3.5 py-2.5 text-[12px] font-display font-bold flex items-start gap-2 shadow-sm ${
+              notice.type === 'ok'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-[#D94E1F] text-white'
+            }`}
+          >
+            {notice.type === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1">
+              <p>{notice.text}</p>
+              {notice.url && (
+                <a
+                  href={notice.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline text-[11.5px]"
+                >
+                  <span>عرض الـ Commit على GitHub</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
           </div>
         )}
 
         {/* Content */}
         <main className="flex-1 p-3.5">
-          {activeTab === 'prices' && (
+          {activeTab === 'items' && (
             <AdminPricesTab
               categories={draft.categories}
               onUpdateItem={handleUpdateItem}
+              onDeleteItem={handleDeleteItem}
+              onMoveItem={handleMoveItem}
+            />
+          )}
+          {activeTab === 'categories' && (
+            <AdminManageTab
+              categories={draft.categories}
+              onAddItem={handleAddItem}
+              onAddCategory={handleAddCategory}
+              onUpdateCategory={handleUpdateCategory}
+              onMoveCategory={handleMoveCategory}
+              onDeleteCategory={handleDeleteCategory}
             />
           )}
           {activeTab === 'settings' && (
@@ -275,36 +477,36 @@ export function AdminPanel({ onGoHome }: AdminPanelProps) {
               onChange={handleUpdateSettings}
             />
           )}
-          {activeTab === 'manage' && (
-            <AdminManageTab
-              categories={draft.categories}
-              onAddItem={handleAddItem}
-              onDeleteItem={handleDeleteItem}
-              onResetAll={handleResetAll}
-              isResetting={isSaving}
-            />
-          )}
         </main>
 
-        {/* Sticky Save Bar */}
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[480px] px-3.5 pb-safe bg-gradient-to-t from-[#FAFBFD] via-[#FAFBFD] to-transparent pt-3">
+        {/* Sticky Bottom Actions */}
+        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[480px] px-3.5 pb-safe bg-gradient-to-t from-[#FAFBFD] via-[#FAFBFD] to-transparent pt-3 flex gap-2">
           <button
             type="button"
-            disabled={isSaving}
-            onClick={() => void handleSave()}
-            className={`w-full min-h-[54px] rounded-2xl font-display font-black text-[14.5px] flex items-center justify-center gap-2 shadow-lg transition cursor-pointer ${
+            onClick={handlePreview}
+            className="min-h-[52px] rounded-2xl bg-white border border-[#0066B2] text-[#0066B2] font-display font-extrabold text-[12.5px] px-3.5 inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+          >
+            <Eye className="w-4 h-4" />
+            <span>معاينة</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isPublishing}
+            onClick={() => void handlePublish()}
+            className={`flex-1 min-h-[52px] rounded-2xl font-display font-black text-[14px] flex items-center justify-center gap-2 shadow-lg transition cursor-pointer ${
               dirtyCount > 0
                 ? 'bg-[#25D366] hover:bg-[#1fbb59] text-[#052911]'
                 : 'bg-[#0A2239] hover:bg-[#133658] text-white'
             }`}
           >
-            <Save className="w-5 h-5" />
+            <Save className="w-4.5 h-4.5" />
             <span>
-              {isSaving
-                ? 'جاري الحفظ والنشر...'
+              {isPublishing
+                ? 'جاري النشر...'
                 : dirtyCount > 0
-                  ? `حفظ ونشر المنيو (${dirtyCount} تعديل)`
-                  : 'المنيو محدّث ومنشور'}
+                  ? `حفظ ونشر (${dirtyCount})`
+                  : 'حفظ ونشر'}
             </span>
           </button>
         </div>

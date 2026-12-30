@@ -1,45 +1,48 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, RotateCcw, Trash2 } from 'lucide-react';
-import type { MenuItem, OrderingMechanic } from '../data/menuData';
+import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
+import type { MenuCategory, MenuItem, OrderingMechanic } from '../data/menuData';
 import type { LiveMenuCategory } from '../types/liveMenu';
 
 interface AdminManageTabProps {
   categories: LiveMenuCategory[];
   onAddItem: (categoryId: string, item: MenuItem) => void;
-  onDeleteItem: (categoryId: string, itemId: string) => void;
-  onResetAll: () => Promise<void>;
-  isResetting: boolean;
+  onAddCategory: (category: LiveMenuCategory) => void;
+  onUpdateCategory: (categoryId: string, patch: Partial<LiveMenuCategory>) => void;
+  onMoveCategory: (fromIndex: number, toIndex: number) => void;
+  onDeleteCategory: (categoryId: string) => void;
 }
 
 export function AdminManageTab({
   categories,
   onAddItem,
-  onDeleteItem,
-  onResetAll,
-  isResetting,
+  onAddCategory,
+  onUpdateCategory,
+  onMoveCategory,
+  onDeleteCategory,
 }: AdminManageTabProps) {
-  const [name, setName] = useState('');
+  const [itemName, setItemName] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? 'fresh-fish');
   const [mechanic, setMechanic] = useState<OrderingMechanic>('fixed_meal');
   const [price, setPrice] = useState('');
   const [sides, setSides] = useState('');
-  const [expandedCat, setExpandedCat] = useState<string>(categories[0]?.id ?? '');
 
-  const handleAdd = (e: FormEvent) => {
+  const [newCatTitle, setNewCatTitle] = useState('');
+  const [newCatSubtitle, setNewCatSubtitle] = useState('');
+
+  const handleAddItem = (e: FormEvent) => {
     e.preventDefault();
     const numericPrice = Math.max(0, Number(price) || 0);
-    if (!name.trim() || numericPrice <= 0) return;
+    if (!itemName.trim() || numericPrice <= 0) return;
 
-    const id = `custom-${Date.now()}`;
     const includedSides = sides
       .split('+')
       .map((s) => s.trim())
       .filter(Boolean);
 
     const newItem: MenuItem = {
-      id,
+      id: `custom-${Date.now()}`,
       categoryId,
-      name: name.trim(),
+      name: itemName.trim(),
       mechanic,
       isAvailable: true,
       ...(includedSides.length > 0 ? { includedSides } : {}),
@@ -57,17 +60,35 @@ export function AdminManageTab({
     };
 
     onAddItem(categoryId, newItem);
-    setName('');
+    setItemName('');
     setPrice('');
     setSides('');
-    setExpandedCat(categoryId);
+  };
+
+  const handleAddCategory = (e: FormEvent) => {
+    e.preventDefault();
+    const title = newCatTitle.trim();
+    if (!title) return;
+    const id = `cat-${Date.now()}`;
+    const newCat: LiveMenuCategory = {
+      id,
+      title,
+      shortTitle: title.slice(0, 14),
+      subtitle: newCatSubtitle.trim() || 'أصناف طازجة من أسماك النيل الحوامدية',
+      iconName: 'utensils' as MenuCategory['iconName'],
+      hidden: false,
+      items: [],
+    };
+    onAddCategory(newCat);
+    setNewCatTitle('');
+    setNewCatSubtitle('');
   };
 
   return (
     <div className="space-y-4">
-      {/* Add New Item Form */}
+      {/* Add New Item */}
       <form
-        onSubmit={handleAdd}
+        onSubmit={handleAddItem}
         className="rounded-2xl bg-white border border-[#E6EEF5] p-4 space-y-3"
       >
         <h2 className="font-display text-[15px] font-black text-[#0A2239]">
@@ -81,9 +102,9 @@ export function AdminManageTab({
           <input
             type="text"
             required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="مثال: صينية العيلة أو سمك جديد"
+            value={itemName}
+            onChange={(e) => setItemName(e.target.value)}
+            placeholder="مثال: صينية العيلة"
             className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[13px]"
           />
         </div>
@@ -96,7 +117,7 @@ export function AdminManageTab({
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-2.5 text-[12.5px] font-bold"
+              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[12.5px] font-bold"
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -113,11 +134,11 @@ export function AdminManageTab({
             <select
               value={mechanic}
               onChange={(e) => setMechanic(e.target.value as OrderingMechanic)}
-              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-2.5 text-[12.5px] font-bold"
+              className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-2.5 text-[12.5px] font-bold"
             >
               <option value="fixed_meal">سعر ثابت</option>
               <option value="by_weight">بالكيلو</option>
-              <option value="size_only">أحجام (صغير/وسط/كبير)</option>
+              <option value="size_only">أحجام</option>
               <option value="size_and_sauce">أحجام + صوص</option>
               <option value="size_and_cooking">أحجام + تسوية</option>
             </select>
@@ -130,7 +151,7 @@ export function AdminManageTab({
               ? 'سعر الكيلو (ج.م) *'
               : mechanic === 'fixed_meal'
                 ? 'السعر (ج.م) *'
-                : 'سعر الصغير (ج.م) *'}
+                : 'سعر الحجم الصغير (ج.م) *'}
           </label>
           <input
             type="number"
@@ -140,7 +161,7 @@ export function AdminManageTab({
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             placeholder="150"
-            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[14px] font-display font-bold text-right tabular-nums"
+            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[14px] font-display font-bold text-right tabular-nums"
           />
         </div>
 
@@ -152,94 +173,140 @@ export function AdminManageTab({
             type="text"
             value={sides}
             onChange={(e) => setSides(e.target.value)}
-            placeholder="مثال: رز صيادية + سلطة + طحينة"
-            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] focus:border-[#0066B2] outline-none px-3 text-[13px]"
+            placeholder="رز + سلطة + طحينة"
+            className="w-full min-h-[42px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 text-[13px]"
           />
         </div>
 
         <button
           type="submit"
-          className="w-full min-h-[46px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] text-white font-display font-extrabold text-[13.5px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+          className="w-full min-h-[46px] rounded-xl bg-[#0066B2] hover:bg-[#0A2239] text-white font-display font-extrabold text-[13.5px] flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-4.5 h-4.5" />
-          <span>إضافة الصنف للقائمة</span>
+          <span>إضافة الصنف</span>
         </button>
       </form>
 
-      {/* Existing items quick delete */}
-      <div className="space-y-2">
-        <h3 className="font-display text-[14px] font-black text-[#0A2239] px-1">
-          حذف الأصناف الحالية
-        </h3>
-        {categories.map((cat) => {
-          const isOpen = expandedCat === cat.id;
-          return (
-            <div key={cat.id} className="rounded-2xl bg-white border border-[#E6EEF5] overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setExpandedCat(isOpen ? '' : cat.id)}
-                className="w-full px-3.5 py-3 flex items-center justify-between text-right cursor-pointer hover:bg-[#FAFBFD]"
-              >
-                <span className="font-display text-[13.5px] font-extrabold text-[#0A2239]">
-                  {cat.title}
-                </span>
-                <span className="text-[11px] font-display font-bold text-[#52657A] tabular-nums">
-                  {cat.items.length} صنف {isOpen ? '▲' : '▼'}
-                </span>
-              </button>
+      {/* Manage Categories */}
+      <div className="space-y-2.5">
+        <h2 className="font-display text-[15px] font-black text-[#0A2239] px-1">
+          إدارة الأقسام (تعديل / إخفاء / ترتيب / حذف)
+        </h2>
 
-              {isOpen && (
-                <div className="border-t border-[#E6EEF5] divide-y divide-[#F1F5F9]">
-                  {cat.items.map((item) => (
-                    <div
-                      key={item.id}
-                      className="px-3.5 py-2.5 flex items-center justify-between gap-2"
-                    >
-                      <span className="text-[13px] font-semibold text-[#0A2239] truncate">
-                        {item.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`هل أنت متأكد من حذف "${item.name}"؟`)) {
-                            onDeleteItem(cat.id, item.id);
-                          }
-                        }}
-                        aria-label={`حذف ${item.name}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#D94E1F] hover:bg-[#D94E1F]/10 transition cursor-pointer shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+        {categories.map((cat, idx) => (
+          <div
+            key={cat.id}
+            className={`rounded-2xl border p-3 space-y-2 ${
+              cat.hidden
+                ? 'bg-[#F8FAFC] border-[#CBD5E1] opacity-75'
+                : 'bg-white border-[#E6EEF5]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={cat.title}
+                onChange={(e) =>
+                  onUpdateCategory(cat.id, {
+                    title: e.target.value,
+                    shortTitle: e.target.value.slice(0, 14),
+                  })
+                }
+                className="flex-1 min-h-[40px] rounded-xl bg-[#FAFBFD] border border-[#D7E3EE] px-3 font-display text-[13.5px] font-extrabold text-[#0A2239]"
+              />
+              <span className="shrink-0 text-[11px] font-bold text-[#52657A] tabular-nums">
+                {cat.items.length}
+              </span>
             </div>
-          );
-        })}
-      </div>
 
-      {/* Seed / Reset to Default */}
-      <div className="rounded-2xl bg-[#FFF8E1] border border-[#F5B700]/45 p-4 space-y-2">
-        <h3 className="font-display text-[14px] font-black text-[#6B4E00]">
-          استعادة البيانات الأصلية (Seed / Reset)
-        </h3>
-        <p className="text-[12px] text-[#7A5900] leading-relaxed">
-          يرفع نسخة المنيو الكاملة (94 صنفاً) من الكود إلى قاعدة البيانات فوراً — مفيد عند تشغيل Firebase لأول مرة.
-        </p>
-        <button
-          type="button"
-          disabled={isResetting}
-          onClick={() => {
-            if (window.confirm('هل تريد استعادة جميع الأصناف والأسعار الافتراضية؟')) {
-              void onResetAll();
-            }
-          }}
-          className="w-full min-h-[44px] rounded-xl bg-[#0A2239] hover:bg-[#133658] disabled:opacity-60 text-[#F5B700] font-display font-extrabold text-[13px] flex items-center justify-center gap-2 transition cursor-pointer"
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => onMoveCategory(idx, idx - 1)}
+                  className="h-9 px-2 rounded-lg bg-[#F1F5F9] disabled:opacity-40 text-[#0A2239] cursor-pointer"
+                  aria-label="تحريك لأعلى"
+                >
+                  <ArrowUp className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === categories.length - 1}
+                  onClick={() => onMoveCategory(idx, idx + 1)}
+                  className="h-9 px-2 rounded-lg bg-[#F1F5F9] disabled:opacity-40 text-[#0A2239] cursor-pointer"
+                  aria-label="تحريك لأسفل"
+                >
+                  <ArrowDown className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdateCategory(cat.id, { hidden: !cat.hidden })}
+                  className={`min-h-[36px] px-2.5 rounded-lg text-[11.5px] font-display font-bold inline-flex items-center gap-1 cursor-pointer ${
+                    cat.hidden
+                      ? 'bg-[#0A2239] text-white'
+                      : 'bg-[#EFF4F9] text-[#0A2239]'
+                  }`}
+                >
+                  {cat.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span>{cat.hidden ? 'مخفي' : 'ظاهر'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `هل أنت متأكد من حذف قسم "${cat.title}" (${cat.items.length} صنف)؟`
+                      )
+                    ) {
+                      onDeleteCategory(cat.id);
+                    }
+                  }}
+                  className="h-9 w-9 rounded-lg bg-[#D94E1F]/10 text-[#D94E1F] inline-flex items-center justify-center cursor-pointer"
+                  aria-label={`حذف قسم ${cat.title}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* Add New Category */}
+        <form
+          onSubmit={handleAddCategory}
+          className="rounded-2xl bg-[#F3F8FC] border border-[#DCE8F4] p-3.5 space-y-2.5"
         >
-          <RotateCcw className="w-4 h-4" />
-          <span>{isResetting ? 'جاري الاستعادة...' : 'استعادة ونشر المنيو الافتراضي'}</span>
-        </button>
+          <h3 className="font-display text-[13.5px] font-black text-[#0A2239]">
+            إضافة قسم جديد
+          </h3>
+          <input
+            type="text"
+            required
+            value={newCatTitle}
+            onChange={(e) => setNewCatTitle(e.target.value)}
+            placeholder="اسم القسم الجديد"
+            className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[13px]"
+          />
+          <input
+            type="text"
+            value={newCatSubtitle}
+            onChange={(e) => setNewCatSubtitle(e.target.value)}
+            placeholder="وصف مختصر للقسم (اختياري)"
+            className="w-full min-h-[40px] rounded-xl bg-white border border-[#D7E3EE] px-3 text-[12.5px]"
+          />
+          <button
+            type="submit"
+            className="w-full min-h-[42px] rounded-xl bg-[#0A2239] text-white font-display font-bold text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>إضافة القسم</span>
+          </button>
+        </form>
       </div>
     </div>
   );
