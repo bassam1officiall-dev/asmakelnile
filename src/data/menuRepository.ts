@@ -144,11 +144,30 @@ export function clearGitHubToken(): void {
 }
 
 export async function fetchAdminConfig(): Promise<AdminConfig> {
-  const res = await fetch('/admin.config.json', { cache: 'no-store' });
-  if (!res.ok) {
-    throw new Error('تعذر قراءة ملف admin.config.json');
+  let res: Response;
+  try {
+    res = await fetch('/admin.config.json', { cache: 'no-store' });
+  } catch {
+    throw new Error('ملف الإعدادات مش موجود — تعذر الوصول إلى /admin.config.json');
   }
-  const data = (await res.json()) as Partial<AdminConfig>;
+
+  if (!res.ok) {
+    throw new Error(`ملف الإعدادات مش موجود (HTTP ${res.status})`);
+  }
+
+  const contentType = res.headers.get('content-type') ?? '';
+  const text = await res.text();
+  if (!contentType.includes('json') && text.trim().startsWith('<')) {
+    throw new Error('ملف الإعدادات مش موجود — السيرفر رجّع صفحة HTML بدل JSON');
+  }
+
+  let data: Partial<AdminConfig>;
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, '')) as Partial<AdminConfig>;
+  } catch {
+    throw new Error('ملف الإعدادات تالف أو صيغة JSON غير صحيحة');
+  }
+
   if (
     !data.username ||
     !data.password ||
@@ -157,9 +176,17 @@ export async function fetchAdminConfig(): Promise<AdminConfig> {
     !data.branch ||
     !data.menuPath
   ) {
-    throw new Error('ملف admin.config.json غير مكتمل');
+    throw new Error('ملف الإعدادات مش مكتمل — تأكد من وجود username و password وبيانات الريبو');
   }
-  return data as AdminConfig;
+
+  return {
+    username: data.username.trim(),
+    password: data.password.trim(),
+    repoOwner: data.repoOwner.trim(),
+    repoName: data.repoName.trim(),
+    branch: data.branch.trim(),
+    menuPath: data.menuPath.trim(),
+  };
 }
 
 export async function fetchPublicMenu(): Promise<{ menu: MenuFile; isPreview: boolean }> {

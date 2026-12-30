@@ -24,7 +24,7 @@ export function AdminAuthGate({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    const userOk = username.trim() === config.username.trim();
+    const userOk = username.trim().toLowerCase() === config.username.trim().toLowerCase();
     const passOk = password.trim() === config.password.trim();
     if (!userOk || !passOk) {
       setError('اسم المستخدم أو كلمة المرور غير صحيحة.');

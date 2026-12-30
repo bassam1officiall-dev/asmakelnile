@@ -15,14 +15,12 @@
 
 ## 1. تعديل اسم المستخدم وكلمة المرور
 
-عدّل القيم داخل الملفين:
-- `admin.config.json`
-- `public/admin.config.json`
+المصدر الوحيد للبيانات هو ملف **`public/admin.config.json`** (يُقرأ وقت التشغيل بدون rebuild):
 
 ```json
 {
-  "username": "admin",
-  "password": "change-me",
+  "username": "asmak_admin",
+  "password": "AsmakNile2027",
   "repoOwner": "bassam1officiall-dev",
   "repoName": "asmakelnile",
   "branch": "main",
