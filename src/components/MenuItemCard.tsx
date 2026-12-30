@@ -35,15 +35,28 @@ export function MenuItemCard({ item, onCustomize }: MenuItemCardProps) {
     });
   };
 
+  const isSoldOut = !item.isAvailable;
+
   return (
-    <article className="group rounded-2xl bg-white border border-[#E6EEF5] hover:border-[#0066B2]/35 transition p-3.5 flex flex-col justify-between gap-2.5">
+    <article
+      className={`group rounded-2xl border transition p-3.5 flex flex-col justify-between gap-2.5 ${
+        isSoldOut
+          ? 'bg-[#FFF9F7] border-[#EED9D2] opacity-80'
+          : 'bg-white border-[#E6EEF5] hover:border-[#0066B2]/35'
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center flex-wrap gap-1.5">
             <h3 className="font-display text-[15px] font-extrabold text-[#0A2239] leading-snug">
               {item.name}
             </h3>
-            {item.isPopular && (
+            {isSoldOut && (
+              <span className="inline-flex items-center rounded-full bg-[#D94E1F] text-white text-[10px] font-display font-bold px-2 py-0.5">
+                خلص النهاردة
+              </span>
+            )}
+            {!isSoldOut && item.isPopular && (
               <span className="inline-flex items-center rounded-full bg-[#D94E1F]/10 text-[#D94E1F] text-[10px] font-display font-bold px-2 py-0.5">
                 الأكثر طلباً
               </span>
@@ -123,7 +136,11 @@ export function MenuItemCard({ item, onCustomize }: MenuItemCardProps) {
 
         {/* Action Button Area */}
         <div className="shrink-0 flex flex-col items-end justify-end self-end">
-          {item.mechanic === 'fixed_meal' ? (
+          {isSoldOut ? (
+            <span className="min-h-[42px] inline-flex items-center rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] font-display font-bold text-[12px] px-3 cursor-not-allowed">
+              غير متاح
+            </span>
+          ) : item.mechanic === 'fixed_meal' ? (
             fixedDirectKey && qtyInCart > 0 ? (
               <div className="inline-flex items-center rounded-xl bg-[#0066B2] text-white p-0.5 shadow-xs">
                 <button

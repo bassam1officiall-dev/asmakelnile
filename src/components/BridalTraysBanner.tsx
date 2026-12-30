@@ -2,9 +2,22 @@ import { Crown, MessageCircle, Truck } from 'lucide-react';
 import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { buildWhatsAppUrl } from '../utils/whatsappFormatter';
 
-export function BridalTraysBanner() {
+interface BridalTraysBannerProps {
+  enabled?: boolean;
+  startingPrice?: number;
+  text?: string;
+}
+
+export function BridalTraysBanner({
+  enabled = true,
+  startingPrice = 1000,
+  text,
+}: BridalTraysBannerProps) {
+  if (!enabled) return null;
+
   const { bridalTrays } = RESTAURANT_CONFIG;
   const whatsappUrl = buildWhatsAppUrl(bridalTrays.whatsappMessage);
+  const subtitle = text?.trim() || bridalTrays.subtitle;
 
   return (
     <section className="px-3.5 py-3">
@@ -28,10 +41,10 @@ export function BridalTraysBanner() {
             {bridalTrays.title}
           </h2>
           <p className="mt-1 font-display text-[18px] font-black text-[#F5B700] tabular-nums">
-            {bridalTrays.highlight}
+            تبدأ من {startingPrice} جنيه وبس
           </p>
           <p className="mt-1.5 text-[12px] text-[#CFE0F0] leading-relaxed">
-            {bridalTrays.subtitle}
+            {subtitle}
           </p>
 
           <div className="mt-3.5 flex flex-wrap items-center gap-2">

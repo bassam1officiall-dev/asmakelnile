@@ -1,13 +1,21 @@
-import { Clock, MapPin, PhoneCall, Sparkles } from 'lucide-react';
+import { Clock, MapPin, Megaphone, PhoneCall, Sparkles } from 'lucide-react';
 import { isRestaurantOpen, RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { MosaicTrim } from './MosaicTrim';
 
 interface HeaderHeroProps {
   onOpenCallModal: () => void;
+  isStoreOpen?: boolean;
+  closedNotice?: string;
+  announcement?: { enabled: boolean; text: string };
 }
 
-export function HeaderHero({ onOpenCallModal }: HeaderHeroProps) {
-  const openNow = isRestaurantOpen();
+export function HeaderHero({
+  onOpenCallModal,
+  isStoreOpen = true,
+  closedNotice,
+  announcement,
+}: HeaderHeroProps) {
+  const openNow = isStoreOpen && isRestaurantOpen();
 
   return (
     <header className="relative bg-[#0A2239] text-white overflow-hidden">
@@ -93,6 +101,21 @@ export function HeaderHero({ onOpenCallModal }: HeaderHeroProps) {
 
       {/* Heritage Mediterranean mosaic border */}
       <MosaicTrim />
+
+      {/* Closed Notice Banner */}
+      {!isStoreOpen && closedNotice && (
+        <div className="bg-[#D94E1F] text-white px-4 py-2 text-[12px] font-display font-bold text-center">
+          {closedNotice}
+        </div>
+      )}
+
+      {/* Announcement Banner */}
+      {announcement?.enabled && announcement.text.trim() && (
+        <div className="bg-[#F5B700] text-[#0A2239] px-4 py-2 text-[12px] font-display font-extrabold flex items-center justify-center gap-1.5">
+          <Megaphone className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{announcement.text}</span>
+        </div>
+      )}
     </header>
   );
 }

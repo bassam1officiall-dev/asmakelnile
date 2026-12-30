@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SearchX } from 'lucide-react';
+import { AdminPanel } from './admin/AdminPanel';
 import { BridalTraysBanner } from './components/BridalTraysBanner';
 import { CallSupportModal } from './components/CallSupportModal';
 import { CheckoutDrawer } from './components/CheckoutDrawer';
@@ -10,17 +11,49 @@ import { ItemCustomizationSheet } from './components/ItemCustomizationSheet';
 import { MenuSection } from './components/MenuSection';
 import { PopularRail } from './components/PopularRail';
 import { QuickFiltersBar } from './components/QuickFiltersBar';
-import {
-  getPopularItems,
-  MENU_CATEGORIES,
-  MENU_ITEMS,
-  type MenuItem,
-} from './data/menuData';
+import { useLiveMenu } from './context/LiveMenuContext';
+import { POPULAR_ITEM_IDS, type MenuItem } from './data/menuData';
 import { selectCartCount, useCartStore } from './store/useCartStore';
 import { matchesArabicQuery } from './utils/arabicSearch';
 
+function isAdminPath(): boolean {
+  return window.location.pathname.replace(/\/+$/, '') === '/admin';
+}
+
 export function App() {
-  const [activeCategoryId, setActiveCategoryId] = useState<string>(MENU_CATEGORIES[0].id);
+  const [route, setRoute] = useState<'menu' | 'admin'>(() =>
+    isAdminPath() ? 'admin' : 'menu'
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(isAdminPath() ? 'admin' : 'menu');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = (target: 'menu' | 'admin') => {
+    const nextPath = target === 'admin' ? '/admin' : '/';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    setRoute(target);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  if (route === 'admin') {
+    return <AdminPanel onGoHome={() => navigate('menu')} />;
+  }
+
+  return <PublicMenu onOpenAdmin={() => navigate('admin')} />;
+}
+
+function PublicMenu({ onOpenAdmin }: { onOpenAdmin: () => void }) {
+  const { liveMenu, categories, items } = useLiveMenu();
+  const [activeCategoryId, setActiveCategoryId] = useState<string>(
+    categories[0]?.id ?? 'offers'
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
@@ -31,14 +64,27 @@ export function App() {
 
   const isScrollingByClick = useRef(false);
 
-  const popularItems = useMemo(() => getPopularItems(), []);
+  const popularItems = useMemo(() => {
+    const behavior = liveMenu.settings.outOfStockBehavior;
+    const markedPopular = items.filter((item) => item.isPopular);
+    const pool =
+      markedPopular.length > 0
+        ? markedPopular
+        : POPULAR_ITEM_IDS.map((id) => items.find((i) => i.id === id)).filter(
+            (i): i is MenuItem => Boolean(i)
+          );
+    return behavior === 'hide' ? pool.filter((item) => item.isAvailable) : pool;
+  }, [items, liveMenu.settings.outOfStockBehavior]);
 
-  // Filtered categories & items based on Arabic-normalized search
+  // Filtered categories & items based on Arabic-normalized search + outOfStockBehavior
   const filteredByCategory = useMemo(() => {
     const query = searchQuery.trim();
-    return MENU_CATEGORIES.map((category) => {
-      const items = MENU_ITEMS.filter((item) => {
-        if (!item.isAvailable || item.categoryId !== category.id) return false;
+    const hideOutOfStock = liveMenu.settings.outOfStockBehavior === 'hide';
+
+    return categories.map((category) => {
+      const catItems = items.filter((item) => {
+        if (item.categoryId !== category.id) return false;
+        if (hideOutOfStock && !item.isAvailable) return false;
         if (!query) return true;
         const searchable = [
           item.name,
@@ -49,9 +95,9 @@ export function App() {
         ].join(' ');
         return matchesArabicQuery(searchable, query);
       });
-      return { category, items };
+      return { category, items: catItems };
     });
-  }, [searchQuery]);
+  }, [categories, items, searchQuery, liveMenu.settings.outOfStockBehavior]);
 
   const totalMatches = useMemo(
     () => filteredByCategory.reduce((sum, group) => sum + group.items.length, 0),
@@ -62,9 +108,9 @@ export function App() {
   useEffect(() => {
     if (searchQuery.trim()) return;
 
-    const sectionEls = MENU_CATEGORIES.map((cat) =>
-      document.getElementById(`section-${cat.id}`)
-    ).filter((el): el is HTMLElement => Boolean(el));
+    const sectionEls = categories
+      .map((cat) => document.getElementById(`section-${cat.id}`))
+      .filter((el): el is HTMLElement => Boolean(el));
 
     if (sectionEls.length === 0) return;
 
@@ -87,7 +133,7 @@ export function App() {
 
     sectionEls.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [searchQuery]);
+  }, [categories, searchQuery]);
 
   const handleSelectCategory = (id: string) => {
     setActiveCategoryId(id);
@@ -109,10 +155,15 @@ export function App() {
           hasCartItems ? 'pb-24' : 'pb-0'
         }`}
       >
-        <HeaderHero onOpenCallModal={() => setIsCallModalOpen(true)} />
+        <HeaderHero
+          onOpenCallModal={() => setIsCallModalOpen(true)}
+          isStoreOpen={liveMenu.settings.isStoreOpen}
+          closedNotice={liveMenu.settings.closedNotice}
+          announcement={liveMenu.settings.announcementBanner}
+        />
 
         <QuickFiltersBar
-          categories={MENU_CATEGORIES}
+          categories={categories}
           activeCategoryId={activeCategoryId}
           onSelectCategory={handleSelectCategory}
           searchQuery={searchQuery}
@@ -125,9 +176,15 @@ export function App() {
             <>
               <PopularRail
                 items={popularItems}
-                onSelectItem={(item) => setSelectedItem(item)}
+                onSelectItem={(item) => {
+                  if (item.isAvailable) setSelectedItem(item);
+                }}
               />
-              <BridalTraysBanner />
+              <BridalTraysBanner
+                enabled={liveMenu.settings.bridalTraysBanner.enabled}
+                startingPrice={liveMenu.settings.bridalTraysBanner.startingPrice}
+                text={liveMenu.settings.bridalTraysBanner.text}
+              />
             </>
           )}
 
@@ -152,19 +209,21 @@ export function App() {
             </div>
           ) : (
             <div className="space-y-2 pb-4">
-              {filteredByCategory.map(({ category, items }) => (
+              {filteredByCategory.map(({ category, items: catItems }) => (
                 <MenuSection
                   key={category.id}
                   category={category}
-                  items={items}
-                  onCustomize={(item) => setSelectedItem(item)}
+                  items={catItems}
+                  onCustomize={(item) => {
+                    if (item.isAvailable) setSelectedItem(item);
+                  }}
                 />
               ))}
             </div>
           )}
         </main>
 
-        <Footer />
+        <Footer onOpenAdmin={onOpenAdmin} />
       </div>
 
       {/* Floating Cart Bar */}

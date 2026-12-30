@@ -1,9 +1,13 @@
-import { Clock, ExternalLink, MapPin, MessageCircle, PhoneCall } from 'lucide-react';
+import { Clock, ExternalLink, Lock, MapPin, MessageCircle, PhoneCall } from 'lucide-react';
 import { RESTAURANT_CONFIG } from '../data/restaurantConfig';
 import { buildWhatsAppUrl } from '../utils/whatsappFormatter';
 import { MosaicTrim } from './MosaicTrim';
 
-export function Footer() {
+interface FooterProps {
+  onOpenAdmin?: () => void;
+}
+
+export function Footer({ onOpenAdmin }: FooterProps) {
   const whatsappUrl = buildWhatsAppUrl(
     `السلام عليكم، أرغب في الاستفسار أو عمل طلب من ${RESTAURANT_CONFIG.brandName}.`
   );
@@ -104,9 +108,19 @@ export function Footer() {
           </a>
         </div>
 
-        <p className="pt-2 border-t border-white/10 text-center text-[11px] text-[#94B0C9]">
-          © {new Date().getFullYear()} {RESTAURANT_CONFIG.brandName} — جميع الحقوق محفوظة
-        </p>
+        <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] text-[#94B0C9]">
+          <span>© {new Date().getFullYear()} {RESTAURANT_CONFIG.brandName}</span>
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[#94B0C9] hover:text-[#F5B700] hover:bg-white/5 transition cursor-pointer"
+            >
+              <Lock className="w-3 h-3" />
+              <span>الإدارة</span>
+            </button>
+          )}
+        </div>
       </div>
     </footer>
   );
