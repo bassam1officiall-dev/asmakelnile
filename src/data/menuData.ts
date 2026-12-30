@@ -196,7 +196,7 @@ const FRIED_MEAL_SIDES = ['أرز صيادية', 'عيش', 'سلطة', 'طحين
 const LUXURY_MEAL_SIDES = ['شوربة سي فود', 'أرز', 'عيش', 'سلطة', 'طحينة'];
 
 export const MENU_ITEMS: MenuItem[] = [
-  // ── Category: العروض (2 items) ────────────────────────────
+  // ── Category: العروض (5 items) ────────────────────────────
   {
     id: 'of-fillet-sandwiches',
     categoryId: 'offers',
@@ -216,6 +216,36 @@ export const MENU_ITEMS: MenuItem[] = [
     includedSides: ['4 سندوتشات جمبري', 'طحينة', 'سلطة', 'رز'],
     isAvailable: true,
     keywords: ['عرض جمبري', 'عرض جمبرى'],
+  },
+  {
+    id: 'of-bolti-meal',
+    categoryId: 'offers',
+    name: 'عرض وجبة البلطي',
+    mechanic: 'fixed_meal',
+    fixedPrice: 100,
+    includedSides: ['سمكة بلطي سنجاري واحدة', 'رز', 'سلطة', 'طحينة', 'شوربة سادة'],
+    isAvailable: true,
+    keywords: ['عرض بلطي', 'عرض وجبه البلطي'],
+  },
+  {
+    id: 'of-fillet-meal',
+    categoryId: 'offers',
+    name: 'عرض وجبة الفيليه',
+    mechanic: 'fixed_meal',
+    fixedPrice: 70,
+    includedSides: ['3 قطع فيليه', 'رز', 'طحينة', 'شوربة سادة'],
+    isAvailable: true,
+    keywords: ['عرض وجبه الفيليه', 'عرض فليه'],
+  },
+  {
+    id: 'of-fillet-shrimp',
+    categoryId: 'offers',
+    name: 'عرض فيليه وجمبري',
+    mechanic: 'fixed_meal',
+    fixedPrice: 100,
+    includedSides: ['قطعتين فيليه', 'جمبري', 'طحينة', 'شوربة سادة'],
+    isAvailable: true,
+    keywords: ['عرض فيليه وجمبري', 'عرض جمبري وفيليه'],
   },
 
   // ── Category: الصواني (8 items) ───────────────────────────
@@ -259,7 +289,7 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'tr-hawamdiya-nobles',
     categoryId: 'trays',
-    name: 'صينية الحوامدية نبلاء',
+    name: 'صينية نبلاء الحوامدية',
     mechanic: 'fixed_meal',
     fixedPrice: 1250,
     includedSides: [
@@ -296,7 +326,7 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'tr-manawat',
     categoryId: 'trays',
-    name: 'صينية المناوات',
+    name: 'صينية مناوت',
     mechanic: 'fixed_meal',
     fixedPrice: 750,
     includedSides: [
@@ -313,7 +343,7 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'tr-badrasheen',
     categoryId: 'trays',
-    name: 'صينية البدارشين',
+    name: 'صينية البدرشين',
     mechanic: 'fixed_meal',
     fixedPrice: 1350,
     includedSides: [
@@ -332,14 +362,13 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     id: 'tr-year-27',
     categoryId: 'trays',
-    name: 'صينية سنة 27',
+    name: 'صينية ٢٠٢٧',
     mechanic: 'fixed_meal',
     fixedPrice: 1100,
     includedSides: [
       'ربع جمبري راس وديل',
       'ربع جمبري طاجن',
       'نص فيليه مقلي',
-      'ربع بلطي مقلي',
       '3 بلطي مقلي',
       'ربع سبيط مقلي',
       'أرز وسلطات',
@@ -347,7 +376,7 @@ export const MENU_ITEMS: MenuItem[] = [
       '1 شوربة حمراء',
     ],
     isAvailable: true,
-    keywords: ['صينيه سنه 27', 'سنه ٢٧'],
+    keywords: ['صينيه 2027', 'صينيه ٢٠٢٧', 'سنه ٢٧'],
   },
   {
     id: 'tr-shahia',
